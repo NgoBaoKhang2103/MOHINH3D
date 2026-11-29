@@ -1,0 +1,3001 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng 3D: Lục lạp &amp; Ti thể — Cấu trúc và Trao đổi chất</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-void: #04080f;
+      --bg-deep: #091321;
+      --surface: rgba(8, 17, 30, 0.78);
+      --surface-strong: rgba(8, 17, 30, 0.92);
+      --surface-elevated: rgba(15, 29, 48, 0.86);
+      --border: rgba(138, 184, 232, 0.16);
+      --border-strong: rgba(138, 184, 232, 0.3);
+
+      --text-primary: #edf4ff;
+      --text-secondary: #9fb8d4;
+      --text-muted: #6c87a6;
+
+      --chloro: #2be385;
+      --chloro-soft: rgba(43, 227, 133, 0.15);
+      --chloro-border: rgba(43, 227, 133, 0.42);
+
+      --mito: #ff7a45;
+      --mito-soft: rgba(255, 122, 69, 0.16);
+      --mito-border: rgba(255, 122, 69, 0.45);
+
+      --cycle: #4fd1ff;
+      --cycle-soft: rgba(79, 209, 255, 0.15);
+      --cycle-border: rgba(79, 209, 255, 0.42);
+
+      --photon: #ffe055;
+      --atp: #ffbe3b;
+      --o2: #46e3ff;
+      --co2: #b4c7de;
+      --h2o: #4da3ff;
+      --glucose: #ff9f43;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --radius-pill: 999px;
+
+      --shadow-panel: 0 18px 42px -12px rgba(0, 4, 12, 0.72), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::selection {
+      background: rgba(79, 209, 255, 0.28);
+      color: var(--text-primary);
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #0d1c30 0%, #060d18 54%, #03060c 100%);
+      color: var(--text-primary);
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Subtle molecular grid overlay behind canvas */
+    .ambient-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(rgba(116, 180, 255, 0.08) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.75) 10%, transparent 78%);
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.75) 10%, transparent 78%);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* 3D Projected Hotspots Layer */
+    #hotspots-layer,
+    #cycle-labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px 5px 6px;
+      border-radius: var(--radius-pill);
+      background: rgba(6, 14, 26, 0.84);
+      border: 1px solid rgba(154, 198, 245, 0.28);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.28s var(--ease-out), border-color 0.22s ease, background-color 0.22s ease, opacity 0.28s ease;
+    }
+
+    .hotspot-pin:hover,
+    .hotspot-pin:focus-visible {
+      outline: none;
+      transform: translate(-50%, -50%) scale(1.06);
+      background: rgba(12, 26, 44, 0.96);
+      z-index: 20;
+    }
+
+    .hotspot-pin.chloro:hover,
+    .hotspot-pin.chloro.active {
+      border-color: var(--chloro);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(43, 227, 133, 0.18);
+    }
+
+    .hotspot-pin.mito:hover,
+    .hotspot-pin.mito.active {
+      border-color: var(--mito);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(255, 122, 69, 0.2);
+    }
+
+    .hotspot-pin.occluded {
+      opacity: 0.34;
+    }
+
+    .hotspot-pin.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hotspot-dot {
+      position: relative;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .hotspot-pin.chloro .hotspot-dot {
+      background: var(--chloro);
+    }
+
+    .hotspot-pin.mito .hotspot-dot {
+      background: var(--mito);
+    }
+
+    .hotspot-dot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      opacity: 0.55;
+      animation: pinPulse 2.4s ease-out infinite;
+    }
+
+    .hotspot-pin.chloro .hotspot-dot::after { color: var(--chloro); }
+    .hotspot-pin.mito .hotspot-dot::after { color: var(--mito); }
+
+    @keyframes pinPulse {
+      0% { transform: scale(0.7); opacity: 0.85; }
+      75% { transform: scale(1.85); opacity: 0; }
+      100% { transform: scale(1.85); opacity: 0; }
+    }
+
+    /* Floating cycle badges in Compare + Simulation mode */
+    .cycle-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: rgba(6, 15, 28, 0.88);
+      border: 1px solid var(--border-strong);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+      transition: opacity 0.35s var(--ease-out);
+    }
+
+    .cycle-badge.hidden {
+      opacity: 0;
+    }
+
+    .cycle-badge .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* Main UI Chrome */
+    .ui-header {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      right: 20px;
+      z-index: 20;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+    }
+
+    .brand-block {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 310px;
+    }
+
+    .brand-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(43, 227, 133, 0.2), rgba(255, 122, 69, 0.22));
+      border: 1px solid rgba(154, 198, 245, 0.26);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-subtitle {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+      padding-left: 40px;
+    }
+
+    /* Mode Switcher */
+    .mode-switcher {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow-panel);
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease, transform 0.2s var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .mode-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .mode-btn:focus-visible {
+      outline: 2px solid var(--cycle);
+      outline-offset: 2px;
+    }
+
+    .mode-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .mode-btn[data-mode="chloroplast"] .mode-indicator { background: var(--chloro); }
+    .mode-btn[data-mode="mitochondrion"] .mode-indicator { background: var(--mito); }
+    .mode-btn[data-mode="compare"] .mode-indicator {
+      background: linear-gradient(135deg, var(--chloro) 45%, var(--mito) 55%);
+    }
+
+    .mode-btn[data-mode="chloroplast"].active {
+      background: var(--chloro-soft);
+      border-color: var(--chloro-border);
+      color: #d9ffec;
+    }
+
+    .mode-btn[data-mode="mitochondrion"].active {
+      background: var(--mito-soft);
+      border-color: var(--mito-border);
+      color: #ffe4d8;
+    }
+
+    .mode-btn[data-mode="compare"].active {
+      background: var(--cycle-soft);
+      border-color: var(--cycle-border);
+      color: #dff7ff;
+    }
+
+    /* Right side compact parts button + Inspector Panel */
+    .header-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-pill-btn {
+      appearance: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: var(--radius-pill);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: var(--shadow-panel);
+      transition: all 0.2s ease;
+    }
+
+    .icon-pill-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+
+    .icon-pill-btn.active {
+      color: var(--text-primary);
+      border-color: var(--cycle-border);
+      background: var(--cycle-soft);
+    }
+
+    /* Right Drawer: Parts list & Info Inspector */
+    .side-panel {
+      position: fixed;
+      top: 76px;
+      right: 20px;
+      bottom: 94px;
+      width: 336px;
+      max-width: calc(100vw - 40px);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .inspector-card,
+    .parts-drawer {
+      pointer-events: auto;
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.34s var(--ease-out), opacity 0.26s ease;
+    }
+
+    .inspector-card.hidden,
+    .parts-drawer.hidden {
+      opacity: 0;
+      transform: translateX(18px);
+      pointer-events: none;
+      display: none;
+    }
+
+    .card-head {
+      padding: 16px 18px 13px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .organelle-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 7px;
+    }
+
+    .organelle-tag.chloro {
+      background: var(--chloro-soft);
+      color: #88f7be;
+      border: 1px solid var(--chloro-border);
+    }
+
+    .organelle-tag.mito {
+      background: var(--mito-soft);
+      color: #ffb899;
+      border: 1px solid var(--mito-border);
+    }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .card-en {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    .close-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.18s ease;
+    }
+
+    .close-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text-primary);
+    }
+
+    .card-body {
+      padding: 15px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(154, 198, 245, 0.25) transparent;
+    }
+
+    .card-body::-webkit-scrollbar { width: 5px; }
+    .card-body::-webkit-scrollbar-thumb {
+      background: rgba(154, 198, 245, 0.24);
+      border-radius: 10px;
+    }
+
+    .info-section-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .info-text {
+      font-size: 13.5px;
+      line-height: 1.62;
+      color: var(--text-primary);
+    }
+
+    .info-formula {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(4, 10, 20, 0.72);
+      border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #cfe7ff;
+    }
+
+    .card-foot {
+      padding: 11px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(4, 10, 18, 0.45);
+    }
+
+    .nav-step-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+
+    .nav-step-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: var(--border-strong);
+    }
+
+    .step-counter {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Parts Directory Drawer */
+    .parts-list {
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 100%;
+    }
+
+    .parts-group-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      padding: 8px 10px 4px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .part-item-btn {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 9px 11px;
+      color: var(--text-primary);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: all 0.18s ease;
+    }
+
+    .part-item-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border);
+    }
+
+    .part-item-btn.active {
+      background: rgba(79, 209, 255, 0.12);
+      border-color: var(--cycle-border);
+    }
+
+    .part-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      display: block;
+    }
+
+    .part-item-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      display: block;
+      margin-top: 1px;
+    }
+
+    /* Bottom-left Simulation Telemetry & Legend */
+    .sim-panel {
+      position: fixed;
+      left: 20px;
+      bottom: 88px;
+      z-index: 20;
+      width: 356px;
+      max-width: calc(100vw - 40px);
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-panel);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.34s var(--ease-out), opacity 0.25s ease;
+    }
+
+    .sim-panel.hidden {
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+    }
+
+    .sim-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sim-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--chloro);
+      box-shadow: 0 0 10px var(--chloro);
+      animation: liveBlink 1.5s ease-in-out infinite;
+    }
+
+    @keyframes liveBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .sim-equation {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(4, 10, 19, 0.78);
+      border: 1px solid var(--border);
+      color: #d7ebff;
+      line-height: 1.5;
+    }
+
+    .sim-desc {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .legend-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      padding-top: 2px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Bottom Control Dock */
+    .control-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-panel);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .dock-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 15px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: all 0.22s var(--ease-out);
+    }
+
+    .dock-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .dock-btn:focus-visible {
+      outline: 2px solid var(--cycle);
+      outline-offset: 2px;
+    }
+
+    .dock-btn.active {
+      background: rgba(79, 209, 255, 0.17);
+      border-color: var(--cycle-border);
+      color: #e4f8ff;
+    }
+
+    .dock-btn.sim-active {
+      background: rgba(43, 227, 133, 0.18);
+      border-color: var(--chloro-border);
+      color: #dffff0;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Quick Hint Pill (Top-center under mode switcher, zero collision with bottom dock) */
+    .orbit-hint {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: rgba(6, 14, 26, 0.56);
+      border: 1px solid rgba(138, 184, 232, 0.12);
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* Loading & Error Overlay */
+    #status-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #04080f;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.45s ease;
+    }
+
+    #status-overlay.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loader-ring {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 3px solid rgba(79, 209, 255, 0.16);
+      border-top-color: var(--chloro);
+      border-right-color: var(--mito);
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-text {
+      font-size: 14px;
+      color: var(--text-secondary);
+      text-align: center;
+      max-width: 360px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 980px) {
+      .ui-header {
+        flex-wrap: wrap;
+        justify-content: center;
+        top: 12px;
+      }
+      .brand-block {
+        display: none;
+      }
+      .orbit-hint {
+        display: none;
+      }
+      .sim-panel {
+        left: 12px;
+        bottom: 80px;
+        width: calc(100vw - 24px);
+        max-width: 340px;
+      }
+      .side-panel {
+        top: 72px;
+        right: 12px;
+        bottom: 80px;
+        width: min(320px, calc(100vw - 24px));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-grid" aria-hidden="true"></div>
+
+  <!-- Loading / Error State -->
+  <div id="status-overlay">
+    <div class="loader-ring" aria-hidden="true"></div>
+    <div class="loader-text" id="loader-message">Đang khởi tạo không gian sinh học phân tử 3D…</div>
+  </div>
+
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container" aria-label="Khung mô phỏng 3D Lục lạp và Ti thể"></div>
+
+  <!-- Projected 3D Labels & Hotspots -->
+  <div id="cycle-labels-layer"></div>
+  <div id="hotspots-layer"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="ui-header">
+    <div class="brand-block">
+      <h1 class="brand-title">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="9" cy="12" rx="6" ry="9" stroke="#2be385" transform="rotate(-18 9 12)"/>
+            <ellipse cx="15" cy="12" rx="6" ry="9" stroke="#ff7a45" transform="rotate(18 15 12)"/>
+          </svg>
+        </span>
+        Lục lạp &amp; Ti thể 3D
+      </h1>
+      <p class="brand-subtitle">Khám phá cấu trúc siêu hiển vi và vòng tuần hoàn năng lượng tế bào</p>
+    </div>
+
+    <nav class="mode-switcher" role="tablist" aria-label="Chế độ quan sát bào quan">
+      <button class="mode-btn active" role="tab" aria-selected="true" data-mode="chloroplast">
+        <span class="mode-indicator"></span>
+        Lục lạp
+      </button>
+      <button class="mode-btn" role="tab" aria-selected="false" data-mode="mitochondrion">
+        <span class="mode-indicator"></span>
+        Ti thể
+      </button>
+      <button class="mode-btn" role="tab" aria-selected="false" data-mode="compare">
+        <span class="mode-indicator"></span>
+        So sánh &amp; Chu trình
+      </button>
+    </nav>
+
+    <div class="header-actions">
+      <button class="icon-pill-btn" id="btn-parts-list" aria-expanded="false">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+          <circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>
+        </svg>
+        Bộ phận
+      </button>
+    </div>
+  </header>
+
+  <!-- Right Side Inspector & Parts Directory -->
+  <aside class="side-panel" aria-live="polite">
+    <!-- Hotspot Detail Inspector -->
+    <section class="inspector-card hidden" id="inspector-card">
+      <div class="card-head">
+        <div>
+          <span class="organelle-tag chloro" id="insp-tag">Lục lạp</span>
+          <h2 class="card-title" id="insp-title">Thylakoid (Grana)</h2>
+          <div class="card-en" id="insp-en">Thylakoid Stacks</div>
+        </div>
+        <button class="close-btn" id="btn-close-inspector" aria-label="Đóng bảng thông tin">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="card-body">
+        <div>
+          <div class="info-section-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            Cấu tạo
+          </div>
+          <p class="info-text" id="insp-structure"></p>
+        </div>
+        <div>
+          <div class="info-section-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Chức năng sinh học
+          </div>
+          <p class="info-text" id="insp-function"></p>
+        </div>
+        <div class="info-formula" id="insp-highlight"></div>
+      </div>
+      <div class="card-foot">
+        <button class="nav-step-btn" id="btn-prev-part">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+          Trước
+        </button>
+        <span class="step-counter" id="insp-counter">1 / 5</span>
+        <button class="nav-step-btn" id="btn-next-part">
+          Tiếp
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Parts Quick Jump List -->
+    <section class="parts-drawer hidden" id="parts-drawer">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Danh mục cấu trúc</h2>
+          <div class="card-en">Chọn bộ phận để phóng to 3D</div>
+        </div>
+        <button class="close-btn" id="btn-close-parts" aria-label="Đóng danh mục">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="parts-list" id="parts-list-container"></div>
+    </section>
+  </aside>
+
+  <!-- Bottom-Left Simulation Info & Legend -->
+  <section class="sim-panel hidden" id="sim-panel" aria-live="polite">
+    <div class="sim-head">
+      <div class="sim-title">
+        <span class="live-dot" id="sim-live-dot"></span>
+        <span id="sim-title-text">Quá trình Quang hợp</span>
+      </div>
+    </div>
+    <div class="sim-equation" id="sim-equation">6CO₂ + 6H₂O + Ánh sáng → C₆H₁₂O₆ + 6O₂</div>
+    <p class="sim-desc" id="sim-desc"></p>
+    <div class="legend-grid" id="sim-legend"></div>
+  </section>
+
+  <!-- Bottom Interactive Control Dock -->
+  <div class="control-dock" role="toolbar" aria-label="Bảng điều khiển mô phỏng">
+    <button class="dock-btn active" id="btn-cross-section" aria-pressed="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3a9 9 0 1 0 9 9H12V3z"/>
+        <path d="M16 3.9A9 9 0 0 1 20.1 8"/>
+      </svg>
+      Cắt lớp
+    </button>
+
+    <button class="dock-btn" id="btn-simulation" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="6 4 20 12 6 20 6 4"/>
+      </svg>
+      Mô phỏng hoạt động
+    </button>
+
+    <button class="dock-btn active" id="btn-hotspots" aria-pressed="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+      </svg>
+      Nhãn chú thích
+    </button>
+
+    <div class="dock-divider" aria-hidden="true"></div>
+
+    <button class="dock-btn" id="btn-reset-cam" title="Đặt lại góc nhìn mặc định">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+        <path d="M3 3v5h5"/>
+      </svg>
+      Đặt lại góc nhìn
+    </button>
+  </div>
+
+  <div class="orbit-hint">Kéo chuột xoay 360° · Cuộn để phóng to · Nhấn nhãn để xem chi tiết</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* ============================================================
+       1. BIOLOGICAL DATA & HOTSPOT DEFINITIONS (VIETNAMESE)
+       ============================================================ */
+    const HOTSPOT_DATA = [
+      // Chloroplast (Lục lạp)
+      {
+        id: 'chloro-outer',
+        organelle: 'chloroplast',
+        name: 'Màng ngoài',
+        en: 'Outer Membrane',
+        localPos: new THREE.Vector3(-2.42, -0.35, 0.96),
+        camOffset: new THREE.Vector3(-2.9, 1.3, 3.6),
+        requiresCut: false,
+        structure: 'Lớp màng kép phospholipid trơn nhẵn, có chứa nhiều kênh protein Porin kích thước lớn tạo tính thấm cao.',
+        func: 'Bao bọc, duy trì hình dạng bầu dục của lục lạp và cho phép nước, ion cùng các phân tử nhỏ khuếch tán tự do vào khoang gian màng.',
+        highlight: 'Độ dày: ~7 nm · Tính thấm: Tự do với phân tử < 10 kDa'
+      },
+      {
+        id: 'chloro-inner',
+        organelle: 'chloroplast',
+        name: 'Màng trong',
+        en: 'Inner Membrane',
+        localPos: new THREE.Vector3(2.12, 0.18, -1.06),
+        camOffset: new THREE.Vector3(2.4, 2.3, 2.9),
+        requiresCut: true,
+        structure: 'Nằm song song bên trong màng ngoài, cách nhau bởi khoang gian màng hẹp, giàu hệ thống protein vận chuyển đặc hiệu.',
+        func: 'Kiểm soát nghiêm ngặt sự trao đổi chất giữa tế bào chất và chất nền Stroma, đặc biệt là xuất đường triose phosphate và nhập ion, CO₂.',
+        highlight: 'Tính thấm: Chọn lọc cao · Điều phối trao đổi chất qua màng'
+      },
+      {
+        id: 'chloro-stroma',
+        organelle: 'chloroplast',
+        name: 'Chất nền (Stroma)',
+        en: 'Chloroplast Stroma',
+        localPos: new THREE.Vector3(1.22, -0.28, 0.88),
+        camOffset: new THREE.Vector3(1.6, 2.4, 3.3),
+        requiresCut: true,
+        structure: 'Dung dịch đậm đặc dạng gel chứa hệ enzyme quang hợp (nổi bật là RuBisCO), ADN vòng dạng trần, ribosome 70S và các hạt tinh bột dự trữ.',
+        func: 'Là nơi diễn ra pha tối (chu trình Calvin), sử dụng ATP và NADPH từ pha sáng để cố định CO₂ thành đường Glucose (C₆H₁₂O₆).',
+        highlight: 'Pha tối (Chu trình Calvin): CO₂ + ATP + NADPH → Glucose'
+      },
+      {
+        id: 'chloro-grana',
+        organelle: 'chloroplast',
+        name: 'Chồng Thylakoid (Grana)',
+        en: 'Grana & Thylakoids',
+        localPos: new THREE.Vector3(-1.08, 0.56, 0.34),
+        camOffset: new THREE.Vector3(-1.3, 2.1, 3.1),
+        requiresCut: true,
+        structure: 'Tập hợp các túi màng dẹt Thylakoid xếp chồng khít lên nhau như cột đồng xu. Trên màng gắn hệ sắc tố Diệp lục (Chlorophyll a, b) và phức hệ quang hóa PSI, PSII.',
+        func: 'Nơi diễn ra pha sáng quang hợp: hấp thụ năng lượng photon ánh sáng, quang phân ly H₂O giải phóng O₂ và tổng hợp ATP, NADPH.',
+        highlight: 'Pha sáng: 2H₂O + Photon → O₂↑ + 4H⁺ + 4e⁻ (tạo ATP, NADPH)'
+      },
+      {
+        id: 'chloro-lamella',
+        organelle: 'chloroplast',
+        name: 'Tấm nối (Lamella)',
+        en: 'Stroma Lamellae',
+        localPos: new THREE.Vector3(0.42, 0.14, -0.08),
+        camOffset: new THREE.Vector3(0.6, 2.2, 2.9),
+        requiresCut: true,
+        structure: 'Các phiến màng mảnh dạng cầu nối kéo dài xuyên qua chất nền Stroma, liên kết trực tiếp các chồng Grana lân cận với nhau.',
+        func: 'Giữ vững cấu trúc khung không gian cho hệ thống Grana, đồng thời phân bố đều sắc tố quang hợp và luân chuyển sản phẩm giữa các chồng Thylakoid.',
+        highlight: 'Cầu nối mạng lưới màng Thylakoid liên thông toàn bào quan'
+      },
+
+      // Mitochondrion (Ti thể)
+      {
+        id: 'mito-outer',
+        organelle: 'mitochondrion',
+        name: 'Màng ngoài',
+        en: 'Outer Membrane',
+        localPos: new THREE.Vector3(-2.32, -0.32, 0.88),
+        camOffset: new THREE.Vector3(-2.7, 1.4, 3.5),
+        requiresCut: false,
+        structure: 'Lớp màng kép phospholipid trơn nhẵn bao bọc bên ngoài dạng hạt đậu, chứa dày đặc các kênh protein Porin (VDAC).',
+        func: 'Bảo vệ cấu trúc bên trong và cho phép các nguyên liệu như Pyruvate (từ Glucose), O₂, ADP cùng ATP khuếch tán qua lại dễ dàng.',
+        highlight: 'Trơn nhẵn · Cho phép phân tử nhỏ và ATP/ADP đi qua tự do'
+      },
+      {
+        id: 'mito-cristae',
+        organelle: 'mitochondrion',
+        name: 'Màng trong & Mào (Cristae)',
+        en: 'Inner Membrane & Cristae',
+        localPos: new THREE.Vector3(-0.92, 0.34, 0.42),
+        camOffset: new THREE.Vector3(-0.7, 2.5, 2.9),
+        requiresCut: true,
+        structure: 'Màng trong ăn sâu và gấp nếp uốn lượn thành nhiều mào (Cristae), giúp diện tích bề mặt phản ứng tăng lên gấp nhiều lần trong thể tích nhỏ.',
+        func: 'Nơi định vị chuỗi truyền electron hô hấp (Complex I–IV). Dòng electron kết hợp với O₂ tạo thế năng proton H⁺ làm động lực tổng hợp phần lớn ATP.',
+        highlight: 'Phosphoryl hóa oxy hóa · Tạo ~28–30 phân tử ATP / 1 Glucose'
+      },
+      {
+        id: 'mito-matrix',
+        organelle: 'mitochondrion',
+        name: 'Chất nền (Matrix)',
+        en: 'Mitochondrial Matrix',
+        localPos: new THREE.Vector3(1.48, -0.04, 0.46),
+        camOffset: new THREE.Vector3(1.7, 2.4, 2.9),
+        requiresCut: true,
+        structure: 'Khoang dịch đặc nằm lọt giữa các nếp gấp Cristae, chứa hệ enzyme chu trình Krebs, ADN vòng ti thể (mtDNA) và ribosome 70S.',
+        func: 'Thực hiện chu trình Krebs (axit citric): phân giải hoàn toàn dẫn xuất từ Glucose để giải phóng khí CO₂ và tạo chất khử NADH, FADH₂.',
+        highlight: 'Chu trình Krebs: Acetyl-CoA → CO₂ + NADH + FADH₂ + ATP'
+      },
+      {
+        id: 'mito-atp',
+        organelle: 'mitochondrion',
+        name: 'Phức hệ ATP Synthase',
+        en: 'ATP Synthase Complex',
+        localPos: new THREE.Vector3(0.32, 0.42, -0.82),
+        camOffset: new THREE.Vector3(0.6, 2.1, 2.7),
+        requiresCut: true,
+        structure: 'Các hạt hình nấm siêu nhỏ gắn dày đặc trên bề mặt các mào Cristae, vận hành như một động cơ phân tử quay tốc độ cao.',
+        func: 'Tận dụng dòng ion H⁺ đi qua từ khoang gian màng vào chất nền để gắn gốc photphat vào ADP, tạo ra năng lượng ATP cung cấp cho toàn bộ tế bào.',
+        highlight: 'ADP + Pi + Động lực H⁺ → ATP (Đồng tiền năng lượng tế bào)'
+      }
+    ];
+
+    const SIM_INFO = {
+      chloroplast: {
+        title: 'Mô phỏng Quang hợp (Photosynthesis)',
+        dotColor: '#2be385',
+        equation: '6CO₂ + 6H₂O + Ánh sáng → C₆H₁₂O₆ + 6O₂',
+        desc: 'Các hạt Photon chiếu vào chồng Thylakoid (Grana) kích hoạt pha sáng, tách nước tạo O₂; sau đó CO₂ được cố định tại Stroma tạo Glucose.',
+        legend: [
+          { label: 'Photon ánh sáng', color: '#ffe055' },
+          { label: 'CO₂ (hấp thụ)', color: '#b4c7de' },
+          { label: 'H₂O (hấp thụ)', color: '#4da3ff' },
+          { label: 'O₂ (giải phóng)', color: '#46e3ff' },
+          { label: 'Glucose (sản phẩm)', color: '#ff9f43' }
+        ]
+      },
+      mitochondrion: {
+        title: 'Mô phỏng Hô hấp tế bào (Cellular Respiration)',
+        dotColor: '#ff7a45',
+        equation: 'C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + ~32 ATP',
+        desc: 'Glucose và O₂ đi vào Ti thể, trải qua chu trình Krebs tại Matrix và chuỗi truyền electron trên các mào Cristae để giải phóng năng lượng ATP phát sáng cùng CO₂, H₂O.',
+        legend: [
+          { label: 'Glucose (đầu vào)', color: '#ff9f43' },
+          { label: 'O₂ (đầu vào)', color: '#46e3ff' },
+          { label: 'Năng lượng ATP', color: '#ffe055' },
+          { label: 'CO₂ (thải ra)', color: '#b4c7de' },
+          { label: 'H₂O (thải ra)', color: '#4da3ff' }
+        ]
+      },
+      compare: {
+        title: 'Vòng tuần hoàn Trao đổi chất khép kín',
+        dotColor: '#4fd1ff',
+        equation: 'Quang hợp (Lục lạp)  ⇄  Hô hấp tế bào (Ti thể)',
+        desc: 'Sản phẩm của Lục lạp (O₂ + Glucose) là nguyên liệu trực tiếp cho Ti thể; ngược lại CO₂ + H₂O từ Ti thể quay về cung cấp cho Lục lạp khép kín vòng năng lượng.',
+        legend: [
+          { label: 'Ánh sáng (Photon)', color: '#ffe055' },
+          { label: 'O₂ + Glucose → Ti thể', color: '#2be385' },
+          { label: 'CO₂ + H₂O → Lục lạp', color: '#4da3ff' },
+          { label: 'Năng lượng ATP tỏa ra', color: '#ffbe3b' }
+        ]
+      }
+    };
+
+    /* ============================================================
+       2. APP STATE & THREE.JS CORE SETUP
+       ============================================================ */
+    const state = {
+      mode: 'chloroplast', // 'chloroplast' | 'mitochondrion' | 'compare'
+      crossSection: true,
+      simulation: false,
+      showHotspots: true,
+      activeHotspotId: null,
+      partsDrawerOpen: false,
+      cutProgress: 1 // 0 = intact closed, 1 = open cross-section
+    };
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x050b16, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0.6, 4.4, 7.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.16;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 24;
+    controls.maxPolarAngle = Math.PI * 0.92;
+
+    // Camera transition state
+    const camAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      t: 0,
+      duration: 0.95
+    };
+
+    function animateCameraTo(pos, target, duration = 0.95) {
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.copy(pos);
+      camAnim.startTarget.copy(controls.target);
+      camAnim.endTarget.copy(target);
+      camAnim.t = 0;
+      camAnim.duration = duration;
+      camAnim.active = true;
+    }
+
+    // Cancel camera tween if user manually interacts
+    controls.addEventListener('start', () => {
+      camAnim.active = false;
+    });
+
+    /* ============================================================
+       3. LIGHTING & PROCEDURAL TEXTURES
+       ============================================================ */
+    const hemiLight = new THREE.HemisphereLight(0xbbe2ff, 0x0b1629, 0.95);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff7e8, 2.05);
+    keyLight.position.set(7, 11, 8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLightCool = new THREE.DirectionalLight(0x3ad6ff, 1.05);
+    rimLightCool.position.set(-9, 5, -7);
+    scene.add(rimLightCool);
+
+    const rimLightWarm = new THREE.DirectionalLight(0xff8e53, 0.65);
+    rimLightWarm.position.set(8, -4, -6);
+    scene.add(rimLightWarm);
+
+    // Local organelle glow lights
+    const chloroGlowLight = new THREE.PointLight(0x2be385, 1.5, 11, 1.8);
+    chloroGlowLight.position.set(0, 0.5, 0.2);
+
+    const mitoGlowLight = new THREE.PointLight(0xff7638, 1.6, 11, 1.8);
+    mitoGlowLight.position.set(0, 0.5, 0.2);
+
+    // Create procedural organic bump/surface texture on canvas
+    function createBioTexture(baseHex, accentHex, cells = 90) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < cells; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = 12 + Math.random() * 44;
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, accentHex);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    function createGlowSpriteTexture(innerColor = '#ffffff', midColor = 'rgba(255,220,100,0.45)') {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      g.addColorStop(0, innerColor);
+      g.addColorStop(0.28, midColor);
+      g.addColorStop(0.65, 'rgba(0,0,0,0.08)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const glowTexGold = createGlowSpriteTexture('#ffffff', 'rgba(255, 224, 85, 0.72)');
+    const glowTexCyan = createGlowSpriteTexture('#ffffff', 'rgba(70, 227, 255, 0.7)');
+    const glowTexGreen = createGlowSpriteTexture('#e8fff3', 'rgba(43, 227, 133, 0.65)');
+    const glowTexOrange = createGlowSpriteTexture('#fff4e6', 'rgba(255, 132, 68, 0.7)');
+
+    const chloroBumpTex = createBioTexture('#7f7f7f', 'rgba(255,255,255,0.22)', 110);
+    const mitoBumpTex = createBioTexture('#7f7f7f', 'rgba(255,255,255,0.24)', 110);
+
+    // Subtle ambient cytosolic background dust
+    const bgDustCount = 260;
+    const bgDustGeo = new THREE.BufferGeometry();
+    const bgDustPos = new Float32Array(bgDustCount * 3);
+    const bgDustCol = new Float32Array(bgDustCount * 3);
+    const c1 = new THREE.Color(0x3ad6ff);
+    const c2 = new THREE.Color(0x2be385);
+    const c3 = new THREE.Color(0xff8c52);
+    for (let i = 0; i < bgDustCount; i++) {
+      bgDustPos[i * 3] = (Math.random() - 0.5) * 44;
+      bgDustPos[i * 3 + 1] = (Math.random() - 0.5) * 24;
+      bgDustPos[i * 3 + 2] = (Math.random() - 0.5) * 32 - 4;
+      const pick = i % 3 === 0 ? c1 : (i % 3 === 1 ? c2 : c3);
+      bgDustCol[i * 3] = pick.r;
+      bgDustCol[i * 3 + 1] = pick.g;
+      bgDustCol[i * 3 + 2] = pick.b;
+    }
+    bgDustGeo.setAttribute('position', new THREE.BufferAttribute(bgDustPos, 3));
+    bgDustGeo.setAttribute('color', new THREE.BufferAttribute(bgDustCol, 3));
+    const bgDustMat = new THREE.PointsMaterial({
+      size: 0.14,
+      map: glowTexCyan,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const bgDust = new THREE.Points(bgDustGeo, bgDustMat);
+    scene.add(bgDust);
+
+    /* ============================================================
+       4. PROCEDURAL 3D GEOMETRY HELPERS (SOLID CUTAWAY SHELLS)
+       ============================================================ */
+    /**
+     * Creates a thick-walled open bowl (half ellipsoid) + matching removable lid cap.
+     * Supports optional vertex deformFn(v) for organic bean curvature.
+     */
+    function buildCutawayShell({ rx, ry, rz, thickness, segU = 64, segV = 28, deformFn = null }) {
+      const innerRx = rx - thickness;
+      const innerRy = ry - thickness;
+      const innerRz = rz - thickness;
+
+      // Helper to create ellipsoid partial surface
+      function createHalfEllipsoid(a, b, c, isTop, flipNormals = false) {
+        const geo = new THREE.BufferGeometry();
+        const verts = [];
+        const uvs = [];
+        const indices = [];
+
+        const phiStart = isTop ? 0 : Math.PI * 0.5;
+        const phiLen = Math.PI * 0.5;
+
+        for (let iv = 0; iv <= segV; iv++) {
+          const v = iv / segV;
+          const phi = phiStart + v * phiLen;
+          const sinP = Math.sin(phi);
+          const cosP = Math.cos(phi);
+
+          for (let iu = 0; iu <= segU; iu++) {
+            const u = iu / segU;
+            const theta = u * Math.PI * 2;
+            const p = new THREE.Vector3(
+              a * sinP * Math.cos(theta),
+              b * cosP,
+              c * sinP * Math.sin(theta)
+            );
+            if (deformFn) deformFn(p);
+            verts.push(p.x, p.y, p.z);
+            uvs.push(u, v);
+          }
+        }
+
+        const stride = segU + 1;
+        for (let iv = 0; iv < segV; iv++) {
+          for (let iu = 0; iu < segU; iu++) {
+            const i0 = iv * stride + iu;
+            const i1 = i0 + 1;
+            const i2 = (iv + 1) * stride + iu;
+            const i3 = i2 + 1;
+            if (!flipNormals) {
+              indices.push(i0, i1, i2);
+              indices.push(i1, i3, i2);
+            } else {
+              indices.push(i0, i2, i1);
+              indices.push(i1, i2, i3);
+            }
+          }
+        }
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Flat solid rim ring at equator (y = 0) connecting inner & outer walls
+      function createRimRing(flipNormals = false) {
+        const geo = new THREE.BufferGeometry();
+        const verts = [];
+        const uvs = [];
+        const indices = [];
+
+        for (let iu = 0; iu <= segU; iu++) {
+          const u = iu / segU;
+          const theta = u * Math.PI * 2;
+          const pOut = new THREE.Vector3(rx * Math.cos(theta), 0, rz * Math.sin(theta));
+          const pIn = new THREE.Vector3(innerRx * Math.cos(theta), 0, innerRz * Math.sin(theta));
+          if (deformFn) {
+            deformFn(pOut);
+            deformFn(pIn);
+          }
+          verts.push(pOut.x, pOut.y, pOut.z, pIn.x, pIn.y, pIn.z);
+          uvs.push(u, 0, u, 1);
+        }
+
+        for (let iu = 0; iu < segU; iu++) {
+          const i0 = iu * 2;
+          const i1 = i0 + 1;
+          const i2 = i0 + 2;
+          const i3 = i0 + 3;
+          if (!flipNormals) {
+            indices.push(i0, i2, i1);
+            indices.push(i1, i2, i3);
+          } else {
+            indices.push(i0, i1, i2);
+            indices.push(i1, i3, i2);
+          }
+        }
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      return {
+        bottomOuter: createHalfEllipsoid(rx, ry, rz, false, false),
+        bottomInner: createHalfEllipsoid(innerRx, innerRy, innerRz, false, true),
+        bottomRim: createRimRing(false),
+        topOuter: createHalfEllipsoid(rx, ry, rz, true, false),
+        topInner: createHalfEllipsoid(innerRx, innerRy, innerRz, true, true),
+        topRim: createRimRing(true)
+      };
+    }
+
+    /* ============================================================
+       5. BUILD CHLOROPLAST (LỤC LẠP) 3D MODEL
+       ============================================================ */
+    const chloroplastRoot = new THREE.Group();
+    scene.add(chloroplastRoot);
+    chloroplastRoot.add(chloroGlowLight);
+
+    const chloroLidGroup = new THREE.Group();
+    chloroplastRoot.add(chloroLidGroup);
+
+    const chloroThylakoidMeshes = [];
+
+    function buildChloroplast() {
+      // Subtle organic ellipsoid undulation
+      const chloroDeform = (p) => {
+        p.y += 0.03 * Math.sin(p.x * 1.4) * Math.cos(p.z * 1.3);
+      };
+
+      // Outer membrane shell
+      const outerGeo = buildCutawayShell({
+        rx: 2.85, ry: 1.32, rz: 1.72,
+        thickness: 0.085,
+        deformFn: chloroDeform
+      });
+
+      const outerMat = new THREE.MeshPhysicalMaterial({
+        color: 0x136f45,
+        emissive: 0x052817,
+        roughness: 0.32,
+        metalness: 0.05,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.22,
+        bumpMap: chloroBumpTex,
+        bumpScale: 0.03
+      });
+
+      const outerRimMat = new THREE.MeshStandardMaterial({
+        color: 0x35c97e,
+        emissive: 0x0b4226,
+        roughness: 0.4
+      });
+
+      const outerLidMat = outerMat.clone();
+      outerLidMat.transparent = true;
+      outerLidMat.opacity = 1;
+
+      const outerRimLidMat = outerRimMat.clone();
+      outerRimLidMat.transparent = true;
+      outerRimLidMat.opacity = 1;
+
+      // Bottom permanent outer basin
+      const bOut = new THREE.Mesh(outerGeo.bottomOuter, outerMat);
+      bOut.castShadow = true;
+      bOut.receiveShadow = true;
+      const bOutIn = new THREE.Mesh(outerGeo.bottomInner, outerMat);
+      const bOutRim = new THREE.Mesh(outerGeo.bottomRim, outerRimMat);
+      chloroplastRoot.add(bOut, bOutIn, bOutRim);
+
+      // Top removable outer lid
+      const tOut = new THREE.Mesh(outerGeo.topOuter, outerLidMat);
+      const tOutIn = new THREE.Mesh(outerGeo.topInner, outerLidMat);
+      const tOutRim = new THREE.Mesh(outerGeo.topRim, outerRimLidMat);
+      chloroLidGroup.add(tOut, tOutIn, tOutRim);
+      chloroLidGroup.userData.materials = [outerLidMat, outerRimLidMat];
+
+      // Inner membrane shell (separated by crisp intermembrane gap)
+      const innerGeo = buildCutawayShell({
+        rx: 2.66, ry: 1.16, rz: 1.54,
+        thickness: 0.07,
+        deformFn: chloroDeform
+      });
+
+      const innerMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1f9e60,
+        emissive: 0x093b21,
+        roughness: 0.36,
+        clearcoat: 0.45
+      });
+
+      const innerRimMat = new THREE.MeshStandardMaterial({
+        color: 0x6bf7ad,
+        emissive: 0x165e38,
+        roughness: 0.32
+      });
+
+      const innerLidMat = innerMat.clone();
+      innerLidMat.transparent = true;
+      innerLidMat.opacity = 1;
+
+      const innerRimLidMat = innerRimMat.clone();
+      innerRimLidMat.transparent = true;
+      innerRimLidMat.opacity = 1;
+
+      chloroplastRoot.add(
+        new THREE.Mesh(innerGeo.bottomOuter, innerMat),
+        new THREE.Mesh(innerGeo.bottomInner, innerMat),
+        new THREE.Mesh(innerGeo.bottomRim, innerRimMat)
+      );
+
+      chloroLidGroup.add(
+        new THREE.Mesh(innerGeo.topOuter, innerLidMat),
+        new THREE.Mesh(innerGeo.topInner, innerLidMat),
+        new THREE.Mesh(innerGeo.topRim, innerRimLidMat)
+      );
+      chloroLidGroup.userData.materials.push(innerLidMat, innerRimLidMat);
+
+      // Stroma translucent gel pool inside the cutaway basin
+      const stromaGeo = new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
+      stromaGeo.scale(2.56, 1.05, 1.44);
+      const stromaMat = new THREE.MeshPhysicalMaterial({
+        color: 0x19b870,
+        emissive: 0x09472a,
+        transparent: true,
+        opacity: 0.25,
+        roughness: 0.2,
+        depthWrite: false
+      });
+      const stromaMesh = new THREE.Mesh(stromaGeo, stromaMat);
+      chloroplastRoot.add(stromaMesh);
+
+      // Subtle glossy stroma surface cap slightly below cut rim
+      const stromaTopGeo = new THREE.CircleGeometry(1, 56);
+      stromaTopGeo.rotateX(-Math.PI / 2);
+      stromaTopGeo.scale(2.54, 1, 1.43);
+      const stromaTopMat = new THREE.MeshPhysicalMaterial({
+        color: 0x26d983,
+        emissive: 0x0a4227,
+        transparent: true,
+        opacity: 0.16,
+        roughness: 0.15,
+        depthWrite: false
+      });
+      const stromaTop = new THREE.Mesh(stromaTopGeo, stromaTopMat);
+      stromaTop.position.y = -0.06;
+      chloroplastRoot.add(stromaTop);
+
+      // Build pillow-like Thylakoid disc geometry via LatheGeometry
+      const discPoints = [];
+      const rDisc = 0.34;
+      const hDisc = 0.055;
+      discPoints.push(new THREE.Vector2(0.0, -hDisc));
+      discPoints.push(new THREE.Vector2(rDisc * 0.82, -hDisc));
+      discPoints.push(new THREE.Vector2(rDisc, -hDisc * 0.45));
+      discPoints.push(new THREE.Vector2(rDisc, hDisc * 0.45));
+      discPoints.push(new THREE.Vector2(rDisc * 0.82, hDisc));
+      discPoints.push(new THREE.Vector2(0.0, hDisc));
+      const thylakoidGeo = new THREE.LatheGeometry(discPoints, 28);
+
+      const thylakoidMat = new THREE.MeshPhysicalMaterial({
+        color: 0x22d66b,
+        emissive: 0x0d5c2d,
+        emissiveIntensity: 0.65,
+        roughness: 0.28,
+        metalness: 0.04,
+        clearcoat: 0.55
+      });
+
+      // Arrange 8 realistic Grana stacks across the stroma
+      const granaSpecs = [
+        { x: -1.55, z: 0.08, count: 5, scale: 0.92, baseY: -0.58 },
+        { x: -0.78, z: 0.46, count: 7, scale: 1.02, baseY: -0.64 },
+        { x: -0.68, z: -0.52, count: 6, scale: 0.95, baseY: -0.62 },
+        { x: 0.12, z: -0.02, count: 8, scale: 1.08, baseY: -0.72 },
+        { x: 0.92, z: 0.48, count: 6, scale: 0.96, baseY: -0.62 },
+        { x: 0.96, z: -0.54, count: 7, scale: 0.98, baseY: -0.64 },
+        { x: 1.72, z: 0.04, count: 5, scale: 0.88, baseY: -0.54 },
+        { x: -0.05, z: 0.82, count: 4, scale: 0.84, baseY: -0.48 }
+      ];
+
+      granaSpecs.forEach((g) => {
+        const stack = new THREE.Group();
+        stack.position.set(g.x, g.baseY, g.z);
+        for (let i = 0; i < g.count; i++) {
+          const disc = new THREE.Mesh(thylakoidGeo, thylakoidMat);
+          disc.position.y = i * 0.122;
+          disc.scale.set(g.scale, 1, g.scale);
+          disc.castShadow = true;
+          disc.receiveShadow = true;
+          stack.add(disc);
+          chloroThylakoidMeshes.push(disc);
+        }
+        chloroplastRoot.add(stack);
+      });
+
+      // Stroma Lamellae (flat ribbon bridges connecting Grana stacks)
+      const lamellaMat = new THREE.MeshPhysicalMaterial({
+        color: 0x3ef089,
+        emissive: 0x106636,
+        emissiveIntensity: 0.5,
+        roughness: 0.34,
+        clearcoat: 0.4
+      });
+
+      const connections = [
+        [0, 1, -0.32], [0, 2, -0.22],
+        [1, 3, -0.18], [1, 3, -0.44],
+        [2, 3, -0.28], [3, 4, -0.20],
+        [3, 5, -0.35], [4, 6, -0.24],
+        [5, 6, -0.36], [1, 7, -0.26],
+        [4, 7, -0.32], [2, 5, -0.14]
+      ];
+
+      connections.forEach(([aIdx, bIdx, yLevel]) => {
+        const a = granaSpecs[aIdx];
+        const b = granaSpecs[bIdx];
+        const p1 = new THREE.Vector3(a.x, yLevel, a.z);
+        const p2 = new THREE.Vector3(b.x, yLevel + 0.04, b.z);
+        const dist = p1.distanceTo(p2);
+        const bridgeGeo = new THREE.BoxGeometry(dist, 0.038, 0.16);
+        const bridge = new THREE.Mesh(bridgeGeo, lamellaMat);
+        bridge.position.copy(p1).lerp(p2, 0.5);
+        bridge.lookAt(p2);
+        bridge.rotateY(Math.PI / 2);
+        chloroplastRoot.add(bridge);
+      });
+
+      // Starch granules (pale glowing ovoids) & Chloroplast circular DNA (cpDNA)
+      const starchMat = new THREE.MeshPhysicalMaterial({
+        color: 0xeaf7d0,
+        emissive: 0x45632a,
+        roughness: 0.45
+      });
+      const starchCoords = [
+        [1.35, -0.42, 0.12, 0.16],
+        [-1.25, -0.44, -0.42, 0.13],
+        [0.45, -0.52, -0.78, 0.14]
+      ];
+      starchCoords.forEach(([x, y, z, r]) => {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), starchMat);
+        s.scale.set(1.3, 0.85, 1.0);
+        s.position.set(x, y, z);
+        chloroplastRoot.add(s);
+      });
+
+      // Circular cpDNA ring
+      const dnaMat = new THREE.MeshStandardMaterial({
+        color: 0x7df9ff,
+        emissive: 0x208ca8,
+        roughness: 0.3
+      });
+      const cpDna = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 10, 32), dnaMat);
+      cpDna.rotation.x = Math.PI / 2.2;
+      cpDna.position.set(-1.35, -0.28, 0.65);
+      chloroplastRoot.add(cpDna);
+
+      // Tiny Ribosomes scattered in stroma
+      const riboGeo = new THREE.SphereGeometry(0.032, 8, 8);
+      const riboMat = new THREE.MeshStandardMaterial({ color: 0xa6ffd4, emissive: 0x1d6b47 });
+      const riboInst = new THREE.InstancedMesh(riboGeo, riboMat, 42);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < 42; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = Math.sqrt(Math.random());
+        dummy.position.set(
+          Math.cos(ang) * rad * 2.1,
+          -0.18 - Math.random() * 0.55,
+          Math.sin(ang) * rad * 1.05
+        );
+        dummy.updateMatrix();
+        riboInst.setMatrixAt(i, dummy.matrix);
+      }
+      chloroplastRoot.add(riboInst);
+    }
+
+    buildChloroplast();
+
+    /* ============================================================
+       6. BUILD MITOCHONDRION (TI THỂ) 3D MODEL WITH FOLDED CRISTAE
+       ============================================================ */
+    const mitochondrionRoot = new THREE.Group();
+    scene.add(mitochondrionRoot);
+    mitochondrionRoot.add(mitoGlowLight);
+
+    const mitoLidGroup = new THREE.Group();
+    mitochondrionRoot.add(mitoLidGroup);
+
+    let mitoCristaeMat = null;
+    let mitoAtpSynthaseMat = null;
+
+    // Smooth kidney-bean bend applied consistently to every part of Mitochondrion
+    function mitoBend(p) {
+      p.z += 0.26 * Math.cos(p.x * 0.52);
+    }
+
+    function applyMitoBendToGeometry(geo) {
+      const pos = geo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        mitoBend(v);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    /**
+     * Generates a genuine serpentine invaginated 2D contour representing the
+     * folded inner membrane (Cristae) of a mitochondrion.
+     */
+    function createCristaeContourPoints() {
+      // Closed path tracing inside ellipse rx=2.42, rz=1.18 with alternating deep folds
+      const raw = [
+        // Left rounded tip
+        [-2.36, 0.0],
+        [-2.32, 0.48],
+        [-2.05, 0.84],
+        [-1.65, 1.02],
+        // Top Fold 1 (inward toward -Z)
+        [-1.42, 1.02], [-1.36, 0.22], [-1.20, 0.16], [-1.14, 1.06],
+        // Top Fold 2
+        [-0.72, 1.12], [-0.66, -0.05], [-0.48, -0.08], [-0.42, 1.14],
+        // Top Fold 3
+        [0.02, 1.15], [0.08, -0.10], [0.26, -0.10], [0.32, 1.14],
+        // Top Fold 4
+        [0.76, 1.10], [0.82, 0.02], [1.00, 0.05], [1.06, 1.04],
+        // Top Fold 5
+        [1.46, 0.94], [1.52, 0.25], [1.68, 0.28], [1.74, 0.84],
+        // Right rounded tip
+        [2.12, 0.66],
+        [2.35, 0.30],
+        [2.38, 0.0],
+        [2.32, -0.44],
+        [2.04, -0.78],
+        // Bottom Fold 5 (inward toward +Z)
+        [1.68, -0.92], [1.62, -0.20], [1.44, -0.18], [1.38, -1.00],
+        // Bottom Fold 4
+        [0.94, -1.08], [0.88, -0.12], [0.70, -0.12], [0.64, -1.12],
+        // Bottom Fold 3
+        [0.18, -1.14], [0.12, -0.35], [-0.06, -0.35], [-0.12, -1.14],
+        // Bottom Fold 2
+        [-0.58, -1.12], [-0.64, -0.30], [-0.82, -0.28], [-0.88, -1.06],
+        // Bottom Fold 1
+        [-1.32, -0.98], [-1.38, -0.22], [-1.56, -0.20], [-1.62, -0.90],
+        [-2.04, -0.74],
+        [-2.30, -0.42]
+      ];
+      const vecs = raw.map(([x, z]) => new THREE.Vector2(x, z));
+      const curve = new THREE.SplineCurve([...vecs, vecs[0]]);
+      return curve.getPoints(240);
+    }
+
+    function buildMitochondrion() {
+      // Outer smooth bean membrane shell
+      const outerGeo = buildCutawayShell({
+        rx: 2.78, ry: 1.24, rz: 1.42,
+        thickness: 0.095,
+        deformFn: mitoBend
+      });
+
+      const outerMat = new THREE.MeshPhysicalMaterial({
+        color: 0xc93d1f,
+        emissive: 0x3b0d04,
+        roughness: 0.28,
+        metalness: 0.06,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.2,
+        bumpMap: mitoBumpTex,
+        bumpScale: 0.025
+      });
+
+      const outerRimMat = new THREE.MeshStandardMaterial({
+        color: 0xff7b47,
+        emissive: 0x5c1a06,
+        roughness: 0.35
+      });
+
+      const outerLidMat = outerMat.clone();
+      outerLidMat.transparent = true;
+      outerLidMat.opacity = 1;
+
+      const outerRimLidMat = outerRimMat.clone();
+      outerRimLidMat.transparent = true;
+      outerRimLidMat.opacity = 1;
+
+      const bOut = new THREE.Mesh(outerGeo.bottomOuter, outerMat);
+      bOut.castShadow = true;
+      bOut.receiveShadow = true;
+      mitochondrionRoot.add(
+        bOut,
+        new THREE.Mesh(outerGeo.bottomInner, outerMat),
+        new THREE.Mesh(outerGeo.bottomRim, outerRimMat)
+      );
+
+      mitoLidGroup.add(
+        new THREE.Mesh(outerGeo.topOuter, outerLidMat),
+        new THREE.Mesh(outerGeo.topInner, outerLidMat),
+        new THREE.Mesh(outerGeo.topRim, outerRimLidMat)
+      );
+      mitoLidGroup.userData.materials = [outerLidMat, outerRimLidMat];
+
+      // Inner membrane subtle upper lid lining (so closed view feels rich)
+      const innerLidGeo = buildCutawayShell({
+        rx: 2.56, ry: 1.08, rz: 1.24,
+        thickness: 0.06,
+        deformFn: mitoBend
+      });
+      const innerLidMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf27329,
+        emissive: 0x541d04,
+        roughness: 0.34,
+        transparent: true,
+        opacity: 1
+      });
+      mitoLidGroup.add(new THREE.Mesh(innerLidGeo.topOuter, innerLidMat));
+      mitoLidGroup.userData.materials.push(innerLidMat);
+
+      // Build folded Cristae labyrinth wall + Matrix interior
+      const contourPts = createCristaeContourPoints();
+
+      // 1) Matrix (Chất nền) sculpted directly from the serpentine cristae shape!
+      const matrixShape = new THREE.Shape(contourPts);
+      const matrixGeo = new THREE.ExtrudeGeometry(matrixShape, {
+        depth: 0.72,
+        bevelEnabled: true,
+        bevelThickness: 0.06,
+        bevelSize: 0.02,
+        bevelSegments: 2,
+        curveSegments: 1
+      });
+      // ExtrudeGeometry extrudes in +Z from XY; map (x, y_shape=z, z_extrude=y)
+      matrixGeo.rotateX(Math.PI / 2);
+      // Clip bottom vertices so they hug the curved lower ellipsoid shell cleanly
+      const mPos = matrixGeo.attributes.position;
+      for (let i = 0; i < mPos.count; i++) {
+        const x = mPos.getX(i);
+        const y = mPos.getY(i); // between ~0.06 and -0.78
+        const z = mPos.getZ(i);
+        const normR = (x * x) / (2.55 * 2.55) + (z * z) / (1.25 * 1.25);
+        const maxDepth = -Math.sqrt(Math.max(0.04, 1 - Math.min(0.96, normR))) * 0.98;
+        const clampedY = Math.max(y - 0.08, maxDepth);
+        mPos.setY(i, clampedY);
+      }
+      applyMitoBendToGeometry(matrixGeo);
+
+      const matrixMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffb347,
+        emissive: 0x803706,
+        emissiveIntensity: 0.55,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.84,
+        clearcoat: 0.4
+      });
+      const matrixMesh = new THREE.Mesh(matrixGeo, matrixMat);
+      mitochondrionRoot.add(matrixMesh);
+
+      // 2) Folded Cristae Membrane Wall (ribbon wall following contourPts with smooth thickness!)
+      const wallThickness = 0.085;
+      const cristaeTopY = 0.04;
+      const wallVerts = [];
+      const wallIndices = [];
+      const nPts = contourPts.length - 1;
+
+      for (let i = 0; i <= nPts; i++) {
+        const p = contourPts[i % nPts];
+        const prev = contourPts[(i - 1 + nPts) % nPts];
+        const next = contourPts[(i + 1) % nPts];
+        const tx = next.x - prev.x;
+        const tz = next.y - prev.y;
+        const len = Math.hypot(tx, tz) || 1;
+        // Outward normal in XZ
+        const nx = tz / len;
+        const nz = -tx / len;
+
+        const outX = p.x + nx * wallThickness * 0.5;
+        const outZ = p.y + nz * wallThickness * 0.5;
+        const inX = p.x - nx * wallThickness * 0.5;
+        const inZ = p.y - nz * wallThickness * 0.5;
+
+        const normR = (p.x * p.x) / (2.56 * 2.56) + (p.y * p.y) / (1.26 * 1.26);
+        const botY = -Math.sqrt(Math.max(0.05, 1 - Math.min(0.95, normR))) * 1.02;
+
+        const vOutTop = new THREE.Vector3(outX, cristaeTopY, outZ);
+        const vInTop = new THREE.Vector3(inX, cristaeTopY, inZ);
+        const vOutBot = new THREE.Vector3(outX, botY, outZ);
+        const vInBot = new THREE.Vector3(inX, botY, inZ);
+
+        mitoBend(vOutTop);
+        mitoBend(vInTop);
+        mitoBend(vOutBot);
+        mitoBend(vInBot);
+
+        wallVerts.push(
+          vOutTop.x, vOutTop.y, vOutTop.z,
+          vInTop.x, vInTop.y, vInTop.z,
+          vOutBot.x, vOutBot.y, vOutBot.z,
+          vInBot.x, vInBot.y, vInBot.z
+        );
+      }
+
+      for (let i = 0; i < nPts; i++) {
+        const a = i * 4;
+        const b = (i + 1) * 4;
+        // Top cap (outTop, inTop)
+        wallIndices.push(a + 0, b + 0, a + 1);
+        wallIndices.push(a + 1, b + 0, b + 1);
+        // Outer face (outTop, outBot)
+        wallIndices.push(a + 0, a + 2, b + 0);
+        wallIndices.push(b + 0, a + 2, b + 2);
+        // Inner face (inTop, inBot)
+        wallIndices.push(a + 1, b + 1, a + 3);
+        wallIndices.push(b + 1, b + 3, a + 3);
+      }
+
+      const cristaeGeo = new THREE.BufferGeometry();
+      cristaeGeo.setAttribute('position', new THREE.Float32BufferAttribute(wallVerts, 3));
+      cristaeGeo.setIndex(wallIndices);
+      cristaeGeo.computeVertexNormals();
+
+      mitoCristaeMat = new THREE.MeshPhysicalMaterial({
+        color: 0xff8b3d,
+        emissive: 0x7a2505,
+        emissiveIntensity: 0.65,
+        roughness: 0.3,
+        clearcoat: 0.55,
+        side: THREE.DoubleSide
+      });
+      const cristaeMesh = new THREE.Mesh(cristaeGeo, mitoCristaeMat);
+      cristaeMesh.castShadow = true;
+      cristaeMesh.receiveShadow = true;
+      mitochondrionRoot.add(cristaeMesh);
+
+      // Smooth luminous tube capping the top edge of the Cristae folds for crisp scientific definition
+      const ridgePts = contourPts.map((pt) => {
+        const v = new THREE.Vector3(pt.x, cristaeTopY + 0.012, pt.y);
+        mitoBend(v);
+        return v;
+      });
+      const ridgeCurve = new THREE.CatmullRomCurve3(ridgePts, true);
+      const ridgeTube = new THREE.Mesh(
+        new THREE.TubeGeometry(ridgeCurve, 260, 0.044, 8, true),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xffb36b,
+          emissive: 0x9c3708,
+          emissiveIntensity: 0.6,
+          roughness: 0.28,
+          clearcoat: 0.5
+        })
+      );
+      mitochondrionRoot.add(ridgeTube);
+
+      // 3) ATP Synthase mushroom-like particles studded along the Cristae ridges
+      const atpStudGeo = new THREE.SphereGeometry(0.038, 10, 10);
+      mitoAtpSynthaseMat = new THREE.MeshStandardMaterial({
+        color: 0xfff08a,
+        emissive: 0xffa600,
+        emissiveIntensity: 0.85,
+        roughness: 0.2
+      });
+      const studCount = 58;
+      const atpInst = new THREE.InstancedMesh(atpStudGeo, mitoAtpSynthaseMat, studCount);
+      const d = new THREE.Object3D();
+      for (let i = 0; i < studCount; i++) {
+        const idx = Math.floor((i / studCount) * nPts);
+        const pt = contourPts[idx];
+        const v = new THREE.Vector3(pt.x, cristaeTopY + 0.065, pt.y);
+        mitoBend(v);
+        d.position.copy(v);
+        d.scale.setScalar(0.85 + (i % 3) * 0.12);
+        d.updateMatrix();
+        atpInst.setMatrixAt(i, d.matrix);
+      }
+      mitochondrionRoot.add(atpInst);
+
+      // 4) Circular Mitochondrial DNA (mtDNA) rings & Matrix Ribosomes
+      const mtDnaMat = new THREE.MeshStandardMaterial({
+        color: 0xffe478,
+        emissive: 0xc27800,
+        roughness: 0.25
+      });
+      const dnaPositions = [
+        [-1.08, -0.02, -0.45],
+        [1.12, -0.02, 0.48]
+      ];
+      dnaPositions.forEach(([x, y, z]) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.017, 10, 28), mtDnaMat);
+        ring.rotation.x = Math.PI / 2;
+        const pos = new THREE.Vector3(x, y, z);
+        mitoBend(pos);
+        ring.position.copy(pos);
+        mitochondrionRoot.add(ring);
+      });
+
+      // Tiny Matrix ribosomes
+      const mRiboGeo = new THREE.SphereGeometry(0.028, 8, 8);
+      const mRiboMat = new THREE.MeshStandardMaterial({ color: 0xffd29d, emissive: 0x994200 });
+      const mRiboInst = new THREE.InstancedMesh(mRiboGeo, mRiboMat, 28);
+      for (let i = 0; i < 28; i++) {
+        const x = (Math.random() - 0.5) * 3.4;
+        const z = (Math.random() - 0.5) * 1.1;
+        const v = new THREE.Vector3(x, -0.04, z);
+        mitoBend(v);
+        d.position.copy(v);
+        d.scale.setScalar(1);
+        d.updateMatrix();
+        mRiboInst.setMatrixAt(i, d.matrix);
+      }
+      mitochondrionRoot.add(mRiboInst);
+    }
+
+    buildMitochondrion();
+
+    /* ============================================================
+       7. METABOLIC ANIMATION SYSTEM (PHOTONS, CO2, H2O, O2, GLUCOSE, ATP)
+       ============================================================ */
+    const simGroup = new THREE.Group();
+    scene.add(simGroup);
+
+    // Distinct 3D molecule builders so each species is visually unmistakable!
+    function createMoleculeMesh(type) {
+      const g = new THREE.Group();
+      if (type === 'photon') {
+        const core = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.095, 1),
+          new THREE.MeshBasicMaterial({ color: 0xfff59e })
+        );
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexGold, color: 0xffe055, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        halo.scale.set(0.58, 0.58, 1);
+        g.add(core, halo);
+      } else if (type === 'co2') {
+        // Linear O=C=O triad
+        const cMat = new THREE.MeshStandardMaterial({ color: 0x9eb4cc, emissive: 0x263547, roughness: 0.3 });
+        const oMat = new THREE.MeshStandardMaterial({ color: 0xd9e8f7, emissive: 0x3b4f69, roughness: 0.3 });
+        const c = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 12), cMat);
+        const o1 = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), oMat);
+        const o2 = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), oMat);
+        o1.position.x = -0.095;
+        o2.position.x = 0.095;
+        g.add(c, o1, o2);
+      } else if (type === 'h2o') {
+        // Bent H-O-H blue droplet cluster
+        const oMat = new THREE.MeshStandardMaterial({ color: 0x3b9eff, emissive: 0x0b428a, roughness: 0.2 });
+        const hMat = new THREE.MeshStandardMaterial({ color: 0xc2e4ff, emissive: 0x2367a8, roughness: 0.25 });
+        const o = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 12), oMat);
+        const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), hMat);
+        const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), hMat);
+        h1.position.set(-0.072, 0.055, 0);
+        h2.position.set(0.072, 0.055, 0);
+        g.add(o, h1, h2);
+      } else if (type === 'o2') {
+        // Twin glowing cyan O2 molecule
+        const mat = new THREE.MeshStandardMaterial({ color: 0x4ef0ff, emissive: 0x0c7a94, roughness: 0.2 });
+        const a1 = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 12), mat);
+        const a2 = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 12), mat);
+        a1.position.x = -0.056;
+        a2.position.x = 0.056;
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexCyan, color: 0x46e3ff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        halo.scale.set(0.42, 0.42, 1);
+        g.add(a1, a2, halo);
+      } else if (type === 'glucose') {
+        // Hexagonal C6H12O6 ring!
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.115, 0.032, 8, 6),
+          new THREE.MeshStandardMaterial({ color: 0xffa83e, emissive: 0x994200, roughness: 0.25 })
+        );
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(0.048, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffe0a3 })
+        );
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexOrange, color: 0xff9f43, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        halo.scale.set(0.54, 0.54, 1);
+        g.add(ring, core, halo);
+      } else if (type === 'atp') {
+        // Radiant golden energy starburst!
+        const star = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.095, 0),
+          new THREE.MeshBasicMaterial({ color: 0xfff6b8 })
+        );
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTexGold, color: 0xffc83b, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        halo.scale.set(0.75, 0.75, 1);
+        g.add(star, halo);
+      }
+      return g;
+    }
+
+    // Build reusable Simulation Sub-scenes for each mode
+    const simStreams = {
+      chloroplast: { group: new THREE.Group(), particles: [], beams: [] },
+      mitochondrion: { group: new THREE.Group(), particles: [], beams: [] },
+      compare: { group: new THREE.Group(), particles: [], beams: [] }
+    };
+
+    Object.values(simStreams).forEach((s) => {
+      s.group.visible = false;
+      simGroup.add(s.group);
+    });
+
+    function addFlowTrack(streamObj, curvePoints, type, count, speed, tubeColor, tubeOpacity = 0.24, showArrows = false) {
+      const curve = new THREE.CatmullRomCurve3(curvePoints);
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 64, 0.028, 8, false),
+        new THREE.MeshBasicMaterial({
+          color: tubeColor,
+          transparent: true,
+          opacity: tubeOpacity,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      streamObj.group.add(tube);
+
+      if (showArrows) {
+        const coneGeo = new THREE.ConeGeometry(0.11, 0.28, 12);
+        coneGeo.rotateX(Math.PI / 2);
+        const coneMat = new THREE.MeshBasicMaterial({
+          color: tubeColor,
+          transparent: true,
+          opacity: 0.85
+        });
+        [0.32, 0.52, 0.72].forEach((u) => {
+          const arrow = new THREE.Mesh(coneGeo, coneMat);
+          const pos = curve.getPointAt(u);
+          const tan = curve.getTangentAt(u);
+          arrow.position.copy(pos);
+          arrow.lookAt(pos.clone().add(tan));
+          streamObj.group.add(arrow);
+        });
+      }
+
+      for (let i = 0; i < count; i++) {
+        const mesh = createMoleculeMesh(type);
+        streamObj.group.add(mesh);
+        streamObj.particles.push({
+          mesh,
+          curve,
+          t: i / count,
+          speed,
+          spin: 1.2 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2,
+          type
+        });
+      }
+    }
+
+    // Subtle translucent solar light shafts for Photosynthesis
+    function addLightShaft(streamObj, from, to) {
+      const dir = new THREE.Vector3().subVectors(to, from);
+      const len = dir.length();
+      const geo = new THREE.CylinderGeometry(0.14, 0.42, len, 18, 1, true);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffe46b,
+        transparent: true,
+        opacity: 0.13,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(geo, mat);
+      beam.position.copy(from).lerp(to, 0.5);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      streamObj.group.add(beam);
+      streamObj.beams.push(beam);
+    }
+
+    // --- 7A. Chloroplast Solo Simulation ---
+    {
+      const s = simStreams.chloroplast;
+      // Photon solar beams hitting Grana
+      addLightShaft(s, new THREE.Vector3(-4.2, 4.1, 1.0), new THREE.Vector3(-0.7, 0.25, 0.15));
+      addLightShaft(s, new THREE.Vector3(-3.0, 4.3, -0.4), new THREE.Vector3(0.25, 0.3, -0.05));
+      addFlowTrack(s, [
+        new THREE.Vector3(-4.5, 4.3, 1.1),
+        new THREE.Vector3(-2.6, 2.3, 0.65),
+        new THREE.Vector3(-0.75, 0.35, 0.15)
+      ], 'photon', 7, 0.42, 0xffe055, 0.28);
+      addFlowTrack(s, [
+        new THREE.Vector3(-3.3, 4.4, -0.5),
+        new THREE.Vector3(-1.5, 2.3, -0.25),
+        new THREE.Vector3(0.15, 0.35, -0.05)
+      ], 'photon', 6, 0.39, 0xffe055, 0.24);
+
+      // CO2 input into Stroma
+      addFlowTrack(s, [
+        new THREE.Vector3(-4.6, -0.5, 1.9),
+        new THREE.Vector3(-2.6, -0.2, 1.1),
+        new THREE.Vector3(0.2, -0.1, 0.5)
+      ], 'co2', 6, 0.26, 0xa8bfd8, 0.22, true);
+
+      // H2O input into Thylakoids
+      addFlowTrack(s, [
+        new THREE.Vector3(-4.2, -1.6, -0.8),
+        new THREE.Vector3(-2.3, -0.8, -0.4),
+        new THREE.Vector3(-0.75, -0.1, 0.1)
+      ], 'h2o', 6, 0.28, 0x4da3ff, 0.24, true);
+
+      // O2 output from Grana
+      addFlowTrack(s, [
+        new THREE.Vector3(0.2, 0.35, 0.1),
+        new THREE.Vector3(2.2, 1.5, 0.5),
+        new THREE.Vector3(4.6, 2.2, 0.9)
+      ], 'o2', 7, 0.30, 0x46e3ff, 0.24, true);
+
+      // Glucose output from Stroma
+      addFlowTrack(s, [
+        new THREE.Vector3(0.95, 0.0, 0.45),
+        new THREE.Vector3(2.7, 0.25, 1.15),
+        new THREE.Vector3(4.8, 0.35, 1.7)
+      ], 'glucose', 5, 0.24, 0xff9f43, 0.26, true);
+    }
+
+    // --- 7B. Mitochondrion Solo Simulation ---
+    {
+      const s = simStreams.mitochondrion;
+      // Glucose input
+      addFlowTrack(s, [
+        new THREE.Vector3(-4.8, 1.1, 1.1),
+        new THREE.Vector3(-2.6, 0.55, 0.65),
+        new THREE.Vector3(-0.5, 0.1, 0.2)
+      ], 'glucose', 6, 0.25, 0xff9f43, 0.26, true);
+
+      // O2 input
+      addFlowTrack(s, [
+        new THREE.Vector3(-4.6, 0.0, -1.1),
+        new THREE.Vector3(-2.4, 0.15, -0.5),
+        new THREE.Vector3(0.1, 0.15, -0.1)
+      ], 'o2', 6, 0.28, 0x46e3ff, 0.24, true);
+
+      // Radiant ATP bursts flying outward from Cristae in 3 directions!
+      addFlowTrack(s, [
+        new THREE.Vector3(-0.3, 0.2, 0.15),
+        new THREE.Vector3(0.3, 1.9, 0.65),
+        new THREE.Vector3(1.1, 3.6, 1.3)
+      ], 'atp', 6, 0.40, 0xffd04d, 0.26);
+
+      addFlowTrack(s, [
+        new THREE.Vector3(0.55, 0.25, -0.15),
+        new THREE.Vector3(2.4, 1.75, -0.5),
+        new THREE.Vector3(4.5, 3.0, -0.9)
+      ], 'atp', 6, 0.42, 0xffd04d, 0.26);
+
+      addFlowTrack(s, [
+        new THREE.Vector3(0.1, 0.2, 0.25),
+        new THREE.Vector3(2.2, 0.9, 1.5),
+        new THREE.Vector3(4.4, 1.4, 2.5)
+      ], 'atp', 5, 0.37, 0xffd04d, 0.24);
+
+      // CO2 output
+      addFlowTrack(s, [
+        new THREE.Vector3(0.95, 0.05, 0.2),
+        new THREE.Vector3(2.8, -0.5, 0.75),
+        new THREE.Vector3(4.8, -1.0, 1.2)
+      ], 'co2', 6, 0.26, 0xa8bfd8, 0.22, true);
+
+      // H2O output
+      addFlowTrack(s, [
+        new THREE.Vector3(0.8, 0.0, -0.35),
+        new THREE.Vector3(2.6, -0.9, -0.95),
+        new THREE.Vector3(4.6, -1.7, -1.4)
+      ], 'h2o', 6, 0.27, 0x4da3ff, 0.22, true);
+    }
+
+    // --- 7C. Compare Mode: Closed Symbiotic Metabolic Loop ---
+    // Chloroplast at x = -3.85, Mitochondrion at x = +3.85
+    const COMPARE_OFFSET = 3.85;
+    {
+      const s = simStreams.compare;
+
+      // Solar Photon beam striking Chloroplast on the left
+      addLightShaft(s, new THREE.Vector3(-6.4, 3.85, 0.6), new THREE.Vector3(-4.1, 0.35, 0.1));
+      addFlowTrack(s, [
+        new THREE.Vector3(-6.5, 3.95, 0.65),
+        new THREE.Vector3(-5.2, 2.15, 0.35),
+        new THREE.Vector3(-4.05, 0.35, 0.1)
+      ], 'photon', 6, 0.42, 0xffe055, 0.28);
+
+      // Upper closed-loop arc: Chloroplast -> Mitochondrion (Glucose + O2)
+      const topArc = [
+        new THREE.Vector3(-3.3, 0.55, 0.25),
+        new THREE.Vector3(-1.65, 2.75, 0.45),
+        new THREE.Vector3(1.65, 2.75, 0.45),
+        new THREE.Vector3(3.3, 0.55, 0.25)
+      ];
+      addFlowTrack(s, topArc, 'glucose', 5, 0.22, 0x2be385, 0.32, true);
+
+      const topArcO2 = [
+        new THREE.Vector3(-3.2, 0.45, -0.25),
+        new THREE.Vector3(-1.55, 2.32, -0.3),
+        new THREE.Vector3(1.55, 2.32, -0.3),
+        new THREE.Vector3(3.2, 0.45, -0.25)
+      ];
+      addFlowTrack(s, topArcO2, 'o2', 6, 0.25, 0x46e3ff, 0.26, false);
+
+      // Lower closed-loop arc: Mitochondrion -> Chloroplast (CO2 + H2O)
+      const botArcCO2 = [
+        new THREE.Vector3(3.3, -0.45, 0.35),
+        new THREE.Vector3(1.65, -2.45, 0.55),
+        new THREE.Vector3(-1.65, -2.45, 0.55),
+        new THREE.Vector3(-3.3, -0.45, 0.35)
+      ];
+      addFlowTrack(s, botArcCO2, 'co2', 6, 0.22, 0x4da3ff, 0.3, true);
+
+      const botArcH2O = [
+        new THREE.Vector3(3.2, -0.5, -0.25),
+        new THREE.Vector3(1.55, -2.05, -0.3),
+        new THREE.Vector3(-1.55, -2.05, -0.3),
+        new THREE.Vector3(-3.2, -0.5, -0.25)
+      ];
+      addFlowTrack(s, botArcH2O, 'h2o', 6, 0.24, 0x3b9eff, 0.24, false);
+
+      // Radiant ATP energy leaving Mitochondrion on the right
+      addFlowTrack(s, [
+        new THREE.Vector3(4.1, 0.35, 0.1),
+        new THREE.Vector3(5.6, 1.95, 0.45),
+        new THREE.Vector3(6.8, 3.25, 0.7)
+      ], 'atp', 6, 0.38, 0xffbe3b, 0.28);
+
+      addFlowTrack(s, [
+        new THREE.Vector3(4.3, 0.2, -0.2),
+        new THREE.Vector3(5.8, 0.9, -0.35),
+        new THREE.Vector3(7.1, 1.5, -0.5)
+      ], 'atp', 5, 0.35, 0xffbe3b, 0.22);
+    }
+
+    // 3D-tracked floating badges for Compare + Simulation mode
+    const cycleLabelsLayer = document.getElementById('cycle-labels-layer');
+    const CYCLE_BADGES = [
+      { id: 'badge-sun', text: 'Ánh sáng (Photon)', color: '#ffe055', pos: new THREE.Vector3(-5.15, 2.85, 0.4) },
+      { id: 'badge-top', text: 'O₂ + Glucose (C₆H₁₂O₆) →', color: '#2be385', pos: new THREE.Vector3(0, 3.45, 0.3) },
+      { id: 'badge-bot', text: '← CO₂ + H₂O', color: '#4da3ff', pos: new THREE.Vector3(0, -3.05, 0.3) },
+      { id: 'badge-atp', text: 'Năng lượng ATP', color: '#ffbe3b', pos: new THREE.Vector3(5.35, 2.65, 0.4) }
+    ];
+
+    const cycleBadgeEls = CYCLE_BADGES.map((b) => {
+      const el = document.createElement('div');
+      el.className = 'cycle-badge hidden';
+      el.innerHTML = `<span class="badge-dot" style="background:${b.color};box-shadow:0 0 8px ${b.color}"></span>${b.text}`;
+      cycleLabelsLayer.appendChild(el);
+      return { ...b, el };
+    });
+
+    /* ============================================================
+       8. HOTSPOT PINS & UI CONTROLLER
+       ============================================================ */
+    const hotspotsLayer = document.getElementById('hotspots-layer');
+    const hotspotElements = new Map();
+
+    HOTSPOT_DATA.forEach((item) => {
+      // Apply bean bend to Mitochondrion hotspot local coordinates so they sit flush on anatomy
+      if (item.organelle === 'mitochondrion') {
+        mitoBend(item.localPos);
+      }
+      const btn = document.createElement('button');
+      btn.className = `hotspot-pin ${item.organelle === 'chloroplast' ? 'chloro' : 'mito'}`;
+      btn.setAttribute('aria-label', `${item.name} (${item.en})`);
+      btn.innerHTML = `<span class="hotspot-dot"></span><span>${item.name}</span>`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectHotspot(item.id);
+      });
+      hotspotsLayer.appendChild(btn);
+      hotspotElements.set(item.id, btn);
+    });
+
+    // DOM references
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const btnCrossSection = document.getElementById('btn-cross-section');
+    const btnSimulation = document.getElementById('btn-simulation');
+    const btnHotspots = document.getElementById('btn-hotspots');
+    const btnResetCam = document.getElementById('btn-reset-cam');
+    const btnPartsList = document.getElementById('btn-parts-list');
+    const btnCloseInspector = document.getElementById('btn-close-inspector');
+    const btnCloseParts = document.getElementById('btn-close-parts');
+    const btnPrevPart = document.getElementById('btn-prev-part');
+    const btnNextPart = document.getElementById('btn-next-part');
+
+    const inspectorCard = document.getElementById('inspector-card');
+    const partsDrawer = document.getElementById('parts-drawer');
+    const partsListContainer = document.getElementById('parts-list-container');
+    const simPanel = document.getElementById('sim-panel');
+
+    function getVisibleHotspots() {
+      if (state.mode === 'compare') return HOTSPOT_DATA;
+      return HOTSPOT_DATA.filter((h) => h.organelle === state.mode);
+    }
+
+    function getHotspotWorldPos(item) {
+      const root = item.organelle === 'chloroplast' ? chloroplastRoot : mitochondrionRoot;
+      return item.localPos.clone().add(root.position);
+    }
+
+    function getDefaultCameraForMode(mode) {
+      if (mode === 'compare') {
+        return { pos: new THREE.Vector3(0, 5.4, 17.6), target: new THREE.Vector3(0, 0.15, 0) };
+      }
+      if (mode === 'mitochondrion') {
+        return { pos: new THREE.Vector3(0.4, 4.4, 7.6), target: new THREE.Vector3(0, -0.1, 0) };
+      }
+      return { pos: new THREE.Vector3(0.4, 4.5, 7.8), target: new THREE.Vector3(0, -0.1, 0) };
+    }
+
+    function renderPartsDirectory() {
+      const visible = getVisibleHotspots();
+      partsListContainer.innerHTML = '';
+
+      const groups = state.mode === 'compare'
+        ? [
+            { key: 'chloroplast', label: 'Lục lạp (Chloroplast)', color: '#2be385' },
+            { key: 'mitochondrion', label: 'Ti thể (Mitochondrion)', color: '#ff7a45' }
+          ]
+        : [
+            {
+              key: state.mode,
+              label: state.mode === 'chloroplast' ? 'Cấu trúc Lục lạp' : 'Cấu trúc Ti thể',
+              color: state.mode === 'chloroplast' ? '#2be385' : '#ff7a45'
+            }
+          ];
+
+      groups.forEach((grp) => {
+        const heading = document.createElement('div');
+        heading.className = 'parts-group-title';
+        heading.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${grp.color}"></span>${grp.label}`;
+        partsListContainer.appendChild(heading);
+
+        visible.filter((h) => h.organelle === grp.key).forEach((item) => {
+          const b = document.createElement('button');
+          b.className = `part-item-btn ${state.activeHotspotId === item.id ? 'active' : ''}`;
+          b.innerHTML = `
+            <div>
+              <span class="part-item-name">${item.name}</span>
+              <span class="part-item-sub">${item.en}</span>
+            </div>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+          `;
+          b.addEventListener('click', () => selectHotspot(item.id));
+          partsListContainer.appendChild(b);
+        });
+      });
+    }
+
+    function selectHotspot(id) {
+      const item = HOTSPOT_DATA.find((h) => h.id === id);
+      if (!item) return;
+
+      // Auto-enable cross-section if inspecting an interior structure
+      if (item.requiresCut && !state.crossSection) {
+        setCrossSection(true);
+      }
+
+      state.activeHotspotId = id;
+      state.partsDrawerOpen = false;
+      partsDrawer.classList.add('hidden');
+      btnPartsList.classList.remove('active');
+      btnPartsList.setAttribute('aria-expanded', 'false');
+
+      // Populate inspector card
+      const tag = document.getElementById('insp-tag');
+      const isChloro = item.organelle === 'chloroplast';
+      tag.textContent = isChloro ? 'Lục lạp · Chloroplast' : 'Ti thể · Mitochondrion';
+      tag.className = `organelle-tag ${isChloro ? 'chloro' : 'mito'}`;
+
+      document.getElementById('insp-title').textContent = item.name;
+      document.getElementById('insp-en').textContent = item.en;
+      document.getElementById('insp-structure').textContent = item.structure;
+      document.getElementById('insp-function').textContent = item.func;
+      document.getElementById('insp-highlight').textContent = item.highlight;
+
+      const list = getVisibleHotspots();
+      const idx = list.findIndex((h) => h.id === id);
+      document.getElementById('insp-counter').textContent = `${idx + 1} / ${list.length}`;
+
+      inspectorCard.classList.remove('hidden');
+
+      // Highlight active pin
+      hotspotElements.forEach((el, key) => {
+        el.classList.toggle('active', key === id);
+      });
+
+      // Smoothly zoom camera toward the exact anatomical position
+      const worldPos = getHotspotWorldPos(item);
+      const targetCamPos = worldPos.clone().add(item.camOffset);
+      animateCameraTo(targetCamPos, worldPos, 0.9);
+      renderPartsDirectory();
+    }
+
+    function closeInspector() {
+      state.activeHotspotId = null;
+      inspectorCard.classList.add('hidden');
+      hotspotElements.forEach((el) => el.classList.remove('active'));
+      renderPartsDirectory();
+    }
+
+    function updateSimulationPanel() {
+      if (!state.simulation) {
+        simPanel.classList.add('hidden');
+        return;
+      }
+      const info = SIM_INFO[state.mode];
+      document.getElementById('sim-title-text').textContent = info.title;
+      const dot = document.getElementById('sim-live-dot');
+      dot.style.background = info.dotColor;
+      dot.style.boxShadow = `0 0 10px ${info.dotColor}`;
+      document.getElementById('sim-equation').textContent = info.equation;
+      document.getElementById('sim-desc').textContent = info.desc;
+
+      const legendEl = document.getElementById('sim-legend');
+      legendEl.innerHTML = info.legend.map((l) => `
+        <span class="legend-item">
+          <span class="legend-swatch" style="background:${l.color};box-shadow:0 0 6px ${l.color}"></span>
+          ${l.label}
+        </span>
+      `).join('');
+
+      simPanel.classList.remove('hidden');
+    }
+
+    function setMode(newMode, resetView = true) {
+      state.mode = newMode;
+      closeInspector();
+
+      modeBtns.forEach((b) => {
+        const active = b.dataset.mode === newMode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+
+      // Position and show/hide organelle roots
+      if (newMode === 'chloroplast') {
+        chloroplastRoot.visible = true;
+        mitochondrionRoot.visible = false;
+        chloroplastRoot.position.set(0, 0, 0);
+      } else if (newMode === 'mitochondrion') {
+        chloroplastRoot.visible = false;
+        mitochondrionRoot.visible = true;
+        mitochondrionRoot.position.set(0, 0, 0);
+      } else {
+        chloroplastRoot.visible = true;
+        mitochondrionRoot.visible = true;
+        chloroplastRoot.position.set(-COMPARE_OFFSET, 0, 0);
+        mitochondrionRoot.position.set(COMPARE_OFFSET, 0, 0);
+      }
+
+      // Sync active simulation stream visibility
+      Object.entries(simStreams).forEach(([key, stream]) => {
+        stream.group.visible = state.simulation && key === newMode;
+      });
+
+      updateSimulationPanel();
+      renderPartsDirectory();
+
+      if (resetView) {
+        const def = getDefaultCameraForMode(newMode);
+        animateCameraTo(def.pos, def.target, 0.95);
+      }
+    }
+
+    function setCrossSection(enabled) {
+      state.crossSection = enabled;
+      btnCrossSection.classList.toggle('active', enabled);
+      btnCrossSection.setAttribute('aria-pressed', String(enabled));
+    }
+
+    function setSimulation(enabled) {
+      state.simulation = enabled;
+      btnSimulation.classList.toggle('sim-active', enabled);
+      btnSimulation.setAttribute('aria-pressed', String(enabled));
+
+      // Update play/pause icon
+      btnSimulation.innerHTML = enabled
+        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Dừng mô phỏng`
+        : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg> Mô phỏng hoạt động`;
+
+      Object.entries(simStreams).forEach(([key, stream]) => {
+        stream.group.visible = enabled && key === state.mode;
+      });
+
+      updateSimulationPanel();
+    }
+
+    function setShowHotspots(enabled) {
+      state.showHotspots = enabled;
+      btnHotspots.classList.toggle('active', enabled);
+      btnHotspots.setAttribute('aria-pressed', String(enabled));
+    }
+
+    // Bind UI events
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode, true));
+    });
+
+    btnCrossSection.addEventListener('click', () => setCrossSection(!state.crossSection));
+    btnSimulation.addEventListener('click', () => setSimulation(!state.simulation));
+    btnHotspots.addEventListener('click', () => setShowHotspots(!state.showHotspots));
+
+    btnResetCam.addEventListener('click', () => {
+      closeInspector();
+      const def = getDefaultCameraForMode(state.mode);
+      animateCameraTo(def.pos, def.target, 0.85);
+    });
+
+    btnPartsList.addEventListener('click', () => {
+      state.partsDrawerOpen = !state.partsDrawerOpen;
+      if (state.partsDrawerOpen) {
+        closeInspector();
+        renderPartsDirectory();
+        partsDrawer.classList.remove('hidden');
+      } else {
+        partsDrawer.classList.add('hidden');
+      }
+      btnPartsList.classList.toggle('active', state.partsDrawerOpen);
+      btnPartsList.setAttribute('aria-expanded', String(state.partsDrawerOpen));
+    });
+
+    btnCloseParts.addEventListener('click', () => {
+      state.partsDrawerOpen = false;
+      partsDrawer.classList.add('hidden');
+      btnPartsList.classList.remove('active');
+      btnPartsList.setAttribute('aria-expanded', 'false');
+    });
+
+    btnCloseInspector.addEventListener('click', closeInspector);
+
+    btnPrevPart.addEventListener('click', () => {
+      const list = getVisibleHotspots();
+      const idx = list.findIndex((h) => h.id === state.activeHotspotId);
+      const prev = list[(idx - 1 + list.length) % list.length];
+      selectHotspot(prev.id);
+    });
+
+    btnNextPart.addEventListener('click', () => {
+      const list = getVisibleHotspots();
+      const idx = list.findIndex((h) => h.id === state.activeHotspotId);
+      const next = list[(idx + 1) % list.length];
+      selectHotspot(next.id);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeInspector();
+        if (state.partsDrawerOpen) btnCloseParts.click();
+      }
+    });
+
+    /* ============================================================
+       9. PROJECTION & ANIMATION LOOP (60 FPS)
+       ============================================================ */
+    const clock = new THREE.Clock();
+    const tmpVec = new THREE.Vector3();
+
+    function projectToScreen(worldPos) {
+      tmpVec.copy(worldPos).project(camera);
+      const visible = tmpVec.z < 1 && tmpVec.z > -1;
+      return {
+        x: (tmpVec.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-tmpVec.y * 0.5 + 0.5) * window.innerHeight,
+        z: tmpVec.z,
+        visible
+      };
+    }
+
+    function updateHotspotProjections() {
+      const visibleList = new Set(getVisibleHotspots().map((h) => h.id));
+      const placedPins = [];
+      const rightPanelOpen = state.activeHotspotId !== null || state.partsDrawerOpen;
+      const rightSafeEdge = window.innerWidth - 368;
+
+      HOTSPOT_DATA.forEach((item) => {
+        const el = hotspotElements.get(item.id);
+        const shouldShow = state.showHotspots && visibleList.has(item.id) &&
+          (state.crossSection || !item.requiresCut);
+
+        if (!shouldShow) {
+          el.classList.add('hidden');
+          return;
+        }
+
+        const wp = getHotspotWorldPos(item);
+        const proj = projectToScreen(wp);
+
+        if (!proj.visible || proj.x < 18 || proj.x > window.innerWidth - 18 || proj.y < 60 || proj.y > window.innerHeight - 82) {
+          el.classList.add('hidden');
+          return;
+        }
+
+        // Hide inactive pins behind the open right-hand inspector/parts card
+        if (rightPanelOpen && state.activeHotspotId !== item.id && proj.x > rightSafeEdge) {
+          el.classList.add('hidden');
+          return;
+        }
+
+        el.classList.remove('hidden');
+        const halfW = (el.offsetWidth || 120) * 0.5;
+        const clampedX = Math.max(halfW + 12, Math.min(window.innerWidth - halfW - 12, proj.x));
+        placedPins.push({
+          item,
+          el,
+          wp,
+          x: clampedX,
+          y: proj.y,
+          w: el.offsetWidth || 126,
+          h: (el.offsetHeight || 28) + 6
+        });
+      });
+
+      // Lightweight screen-space overlap avoidance so hotspot pills never collide
+      placedPins.sort((a, b) => a.y - b.y);
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < placedPins.length; i++) {
+          for (let j = i + 1; j < placedPins.length; j++) {
+            const a = placedPins[i];
+            const b = placedPins[j];
+            const dx = Math.abs(a.x - b.x);
+            const minX = (a.w + b.w) * 0.5 + 6;
+            const dy = b.y - a.y;
+            const minY = (a.h + b.h) * 0.5;
+            if (dx < minX && Math.abs(dy) < minY) {
+              const push = (minY - Math.abs(dy)) * 0.55;
+              const dir = dy >= 0 ? 1 : -1;
+              a.y -= dir * push;
+              b.y += dir * push;
+            }
+          }
+        }
+      }
+
+      placedPins.forEach(({ item, el, wp, x, y }) => {
+        const clampedY = Math.max(88, Math.min(window.innerHeight - 92, y));
+        el.style.left = `${x.toFixed(1)}px`;
+        el.style.top = `${clampedY.toFixed(1)}px`;
+
+        const rootPos = item.organelle === 'chloroplast' ? chloroplastRoot.position : mitochondrionRoot.position;
+        const distPin = camera.position.distanceTo(wp);
+        const distCenter = camera.position.distanceTo(rootPos);
+        el.classList.toggle('occluded', distPin > distCenter + 1.65 && state.activeHotspotId !== item.id);
+      });
+
+      // Compare + Simulation floating cycle labels (clamped safely inside viewport)
+      const showCycleBadges = state.simulation && state.mode === 'compare';
+      cycleBadgeEls.forEach((badge) => {
+        if (!showCycleBadges) {
+          badge.el.classList.add('hidden');
+          return;
+        }
+        const proj = projectToScreen(badge.pos);
+        if (!proj.visible) {
+          badge.el.classList.add('hidden');
+          return;
+        }
+        badge.el.classList.remove('hidden');
+        const halfW = (badge.el.offsetWidth || 140) * 0.5;
+        const cx = Math.max(halfW + 14, Math.min(window.innerWidth - halfW - 14, proj.x));
+        const cy = Math.max(106, Math.min(window.innerHeight - 96, proj.y));
+        badge.el.style.left = `${cx.toFixed(1)}px`;
+        badge.el.style.top = `${cy.toFixed(1)}px`;
+      });
+    }
+
+    function updateCutawayAnimation(dt) {
+      const target = state.crossSection ? 1 : 0;
+      state.cutProgress += (target - state.cutProgress) * Math.min(1, dt * 6.5);
+      if (Math.abs(target - state.cutProgress) < 0.002) state.cutProgress = target;
+
+      const lidOpacity = 1 - state.cutProgress;
+      const lidLift = state.cutProgress * 1.15;
+
+      [chloroLidGroup, mitoLidGroup].forEach((lid) => {
+        lid.position.y = lidLift;
+        lid.visible = lidOpacity > 0.015;
+        if (lid.userData.materials) {
+          lid.userData.materials.forEach((m) => {
+            m.opacity = lidOpacity;
+            m.depthWrite = lidOpacity > 0.85;
+          });
+        }
+      });
+    }
+
+    function updateSimulationParticles(dt, elapsed) {
+      if (!state.simulation) {
+        // Restore calm idle glow
+        chloroGlowLight.intensity = 1.45;
+        mitoGlowLight.intensity = 1.5;
+        if (mitoCristaeMat) mitoCristaeMat.emissiveIntensity = 0.6;
+        if (mitoAtpSynthaseMat) mitoAtpSynthaseMat.emissiveIntensity = 0.8;
+        return;
+      }
+
+      const activeStream = simStreams[state.mode];
+      activeStream.particles.forEach((p) => {
+        p.t = (p.t + dt * p.speed) % 1;
+        const pos = p.curve.getPointAt(p.t);
+        // Gentle organic wobble perpendicular to travel
+        const wobble = 0.055 * Math.sin(elapsed * 4.2 + p.phase);
+        p.mesh.position.set(pos.x, pos.y + wobble, pos.z);
+        p.mesh.rotation.y += dt * p.spin;
+        p.mesh.rotation.x += dt * p.spin * 0.55;
+
+        // Smooth fade-in and fade-out at path endpoints via scale
+        const edgeFade = Math.min(p.t * 8, (1 - p.t) * 8, 1);
+        const pulse = p.type === 'atp' || p.type === 'photon'
+          ? 0.92 + 0.22 * Math.sin(elapsed * 8 + p.phase)
+          : 1;
+        p.mesh.scale.setScalar(Math.max(0.01, edgeFade * pulse));
+      });
+
+      // Shimmer solar shafts
+      activeStream.beams.forEach((b, i) => {
+        b.material.opacity = 0.1 + 0.055 * Math.sin(elapsed * 3.1 + i * 1.3);
+      });
+
+      // Bio-fluorescence response in Thylakoids & Cristae
+      const pulseWave = 0.5 + 0.5 * Math.sin(elapsed * 3.8);
+      if (state.mode === 'chloroplast' || state.mode === 'compare') {
+        chloroGlowLight.intensity = 1.7 + pulseWave * 1.05;
+        if (chloroThylakoidMeshes.length > 0) {
+          chloroThylakoidMeshes[0].material.emissiveIntensity = 0.6 + pulseWave * 0.55;
+        }
+      }
+      if (state.mode === 'mitochondrion' || state.mode === 'compare') {
+        mitoGlowLight.intensity = 1.7 + pulseWave * 1.15;
+        if (mitoCristaeMat) mitoCristaeMat.emissiveIntensity = 0.65 + pulseWave * 0.55;
+        if (mitoAtpSynthaseMat) mitoAtpSynthaseMat.emissiveIntensity = 0.85 + pulseWave * 1.1;
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // Subtle floating organic hover for organelles
+      const floatY = Math.sin(elapsed * 1.05) * 0.065;
+      chloroplastRoot.position.y = floatY;
+      mitochondrionRoot.position.y = Math.sin(elapsed * 1.05 + 1.4) * 0.065;
+
+      // Gentle ambient dust drift
+      bgDust.rotation.y = elapsed * 0.015;
+
+      // Camera smooth tweening
+      if (camAnim.active) {
+        camAnim.t += dt / camAnim.duration;
+        const u = Math.min(1, camAnim.t);
+        const ease = 1 - Math.pow(1 - u, 3); // cubic ease-out
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (u >= 1) camAnim.active = false;
+      }
+
+      controls.update();
+      updateCutawayAnimation(dt);
+      updateSimulationParticles(dt, elapsed);
+      updateHotspotProjections();
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Initialize default scene (Chloroplast in Cross-section mode)
+    setMode('chloroplast', true);
+    setCrossSection(true);
+    setSimulation(false);
+    animate();
+
+    // Hide loading overlay once first frame is ready
+    requestAnimationFrame(() => {
+      const overlay = document.getElementById('status-overlay');
+      overlay.classList.add('fade-out');
+      setTimeout(() => overlay.remove(), 500);
+    });
+  </script>
+
+  <!-- Graceful fallback notice if offline / CDN blocked -->
+  <script nomodule>
+    document.getElementById('loader-message').textContent =
+      'Trình duyệt của bạn không hỗ trợ ES Modules. Vui lòng mở bằng Chrome, Edge hoặc Firefox phiên bản mới.';
+  </script>
+</body>
+</html>
