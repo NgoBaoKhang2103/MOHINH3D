@@ -1662,54 +1662,114 @@
         highlight: 'Cầu nối mạng lưới màng Thylakoid liên thông toàn bào quan'
       },
 
-      // Mitochondrion (Ti thể)
+      // Mitochondrion (Ti thể) — 9 cấu trúc giải phẫu chi tiết chuẩn Sinh học 10 nâng cao
       {
         id: 'mito-outer',
         organelle: 'mitochondrion',
         name: 'Màng ngoài',
-        en: 'Outer Membrane',
-        localPos: new THREE.Vector3(-2.32, -0.32, 0.88),
-        camOffset: new THREE.Vector3(-2.7, 1.4, 3.5),
+        en: 'Outer membrane',
+        localPos: new THREE.Vector3(-2.44, -0.28, 0.92),
+        camOffset: new THREE.Vector3(-2.7, 1.4, 3.4),
         requiresCut: false,
-        structure: 'Lớp màng kép phospholipid trơn nhẵn bao bọc bên ngoài dạng hạt đậu, chứa dày đặc các kênh protein Porin (VDAC).',
-        func: 'Bảo vệ cấu trúc bên trong và cho phép các nguyên liệu như Pyruvate (từ Glucose), O₂, ADP cùng ATP khuếch tán qua lại dễ dàng.',
-        highlight: 'Trơn nhẵn · Cho phép phân tử nhỏ và ATP/ADP đi qua tự do'
+        structure: 'Lớp màng kép phospholipid trơn nhẵn bao bọc bên ngoài cùng, chứa dày đặc các kênh protein vận chuyển lớn Porin (VDAC).',
+        func: 'Bảo vệ toàn bộ bào quan, duy trì hình thái hạt đậu và cho phép các phân tử nhỏ (< 5–10 kDa) như Pyruvate, O₂, ion, ADP và ATP khuếch tán tự do vào xoang gian màng.',
+        highlight: 'Màng trơn nhẵn · Kênh Porin cho phân tử nhỏ & ATP/ADP đi qua tự do'
+      },
+      {
+        id: 'mito-intermembrane',
+        organelle: 'mitochondrion',
+        name: 'Xoang gian màng',
+        en: 'Intermembrane space',
+        localPos: new THREE.Vector3(-2.46, 0.04, -0.46),
+        camOffset: new THREE.Vector3(-2.4, 2.0, 2.5),
+        requiresCut: true,
+        structure: 'Khoang không gian hẹp (~20 nm) nằm kẹp giữa màng ngoài và màng trong, có thành phần phân tử nhỏ tương đồng bào tương nhưng nồng độ ion H⁺ rất cao.',
+        func: 'Đóng vai trò bể tích lũy proton H⁺ được bơm ra từ chuỗi truyền electron, tạo môi trường axit hơn chất nền và duy trì gradient điện hóa H⁺ làm động lực tổng hợp ATP.',
+        highlight: 'Nồng độ H⁺ cao (pH thấp hơn Matrix) → Duy trì thế năng tổng hợp ATP'
       },
       {
         id: 'mito-cristae',
         organelle: 'mitochondrion',
         name: 'Màng trong & Mào (Cristae)',
-        en: 'Inner Membrane & Cristae',
-        localPos: new THREE.Vector3(-0.92, 0.34, 0.42),
-        camOffset: new THREE.Vector3(-0.7, 2.5, 2.9),
+        en: 'Inner membrane & Cristae',
+        localPos: new THREE.Vector3(-0.56, 0.16, 0.16),
+        camOffset: new THREE.Vector3(-0.6, 2.3, 2.7),
         requiresCut: true,
-        structure: 'Màng trong ăn sâu và gấp nếp uốn lượn thành nhiều mào (Cristae), giúp diện tích bề mặt phản ứng tăng lên gấp nhiều lần trong thể tích nhỏ.',
-        func: 'Nơi định vị chuỗi truyền electron hô hấp (Complex I–IV). Dòng electron kết hợp với O₂ tạo thế năng proton H⁺ làm động lực tổng hợp phần lớn ATP.',
-        highlight: 'Phosphoryl hóa oxy hóa · Tạo ~28–30 phân tử ATP / 1 Glucose'
+        structure: 'Lớp màng giàu protein (~75%) và lipid đặc hiệu Cardiolipin (không thấm thụ động H⁺), gấp nếp sâu vào trong tạo hệ thống các mào (Cristae) làm tăng diện tích bề mặt lên nhiều lần.',
+        func: 'Định vị chuỗi truyền electron hô hấp (Complex I–IV) và thực hiện phosphoryl hóa oxy hóa, giải phóng năng lượng bơm H⁺ và tạo phần lớn ATP cho tế bào.',
+        highlight: 'Phosphoryl hóa oxy hóa · Tạo ~28–30 phân tử ATP / 1 phân tử Glucose'
+      },
+      {
+        id: 'mito-junction',
+        organelle: 'mitochondrion',
+        name: 'Cổ mào / Điểm nối mào',
+        en: 'Cristae junction',
+        localPos: new THREE.Vector3(-0.57, 0.08, 1.07),
+        camOffset: new THREE.Vector3(-0.5, 1.9, 2.5),
+        requiresCut: true,
+        structure: 'Vùng cổ hẹp hình ống (~20–30 nm) được gia cố bởi phức hệ protein MICOS, nối liền phần màng trong phẳng với các nếp gấp mào (Cristae) ăn sâu vào trong.',
+        func: 'Hoạt động như cổng điều tiết dòng ion, chất chuyển hóa và Cytochrome c đi vào trong mào, đồng thời hạn chế khuếch tán ngược để duy trì gradient proton H⁺ cục bộ tối ưu cho ATP Synthase.',
+        highlight: 'Phức hệ MICOS · Khóa giữ gradient H⁺ trong lòng mào & điều tiết ion'
       },
       {
         id: 'mito-matrix',
         organelle: 'mitochondrion',
         name: 'Chất nền (Matrix)',
         en: 'Mitochondrial Matrix',
-        localPos: new THREE.Vector3(1.48, -0.04, 0.46),
-        camOffset: new THREE.Vector3(1.7, 2.4, 2.9),
+        localPos: new THREE.Vector3(1.12, 0.04, 0.56),
+        camOffset: new THREE.Vector3(1.5, 2.2, 2.7),
         requiresCut: true,
-        structure: 'Khoang dịch đặc nằm lọt giữa các nếp gấp Cristae, chứa hệ enzyme chu trình Krebs, ADN vòng ti thể (mtDNA) và ribosome 70S.',
-        func: 'Thực hiện chu trình Krebs (axit citric): phân giải hoàn toàn dẫn xuất từ Glucose để giải phóng khí CO₂ và tạo chất khử NADH, FADH₂.',
+        structure: 'Khối dịch đặc nằm trong cùng giữa các nếp gấp mào, có pH hơi kiềm (~7,8), chứa dày đặc hệ enzyme hô hấp, ADN vòng (mtDNA), ribosome 70S và các hạt dự trữ ion.',
+        func: 'Nơi diễn ra phản ứng oxy hóa Pyruvate thành Acetyl-CoA và Chu trình Krebs (axit citric), phân giải hoàn toàn khung cacbon giải phóng CO₂ và tạo chất khử giàu năng lượng NADH, FADH₂.',
         highlight: 'Chu trình Krebs: Acetyl-CoA → CO₂ + NADH + FADH₂ + ATP'
+      },
+      {
+        id: 'mito-dna',
+        organelle: 'mitochondrion',
+        name: 'DNA ti thể (mtDNA)',
+        en: 'mtDNA - Circular DNA',
+        localPos: new THREE.Vector3(-1.08, 0.09, -0.45),
+        camOffset: new THREE.Vector3(-1.0, 1.75, 2.15),
+        requiresCut: true,
+        structure: 'Các phân tử ADN xoắn kép dạng vòng nhỏ, trần (không liên kết với protein histone, tương đồng ADN vi khuẩn — bằng chứng của thuyết nội cộng sinh) nằm trôi nổi trong chất nền Matrix.',
+        func: 'Mang hệ gen riêng mã hóa rRNA, tRNA và nhiều tiểu đơn vị enzyme hô hấp thiết yếu, giúp ti thể tự tổng hợp một phần protein riêng và tự nhân đôi độc lập theo nhu cầu năng lượng của tế bào.',
+        highlight: 'ADN vòng kép dạng trần · Tự nhân đôi độc lập & tổng hợp protein riêng'
+      },
+      {
+        id: 'mito-ribosome',
+        organelle: 'mitochondrion',
+        name: 'Ribosome ti thể (70S)',
+        en: 'Ribosome 70S',
+        localPos: new THREE.Vector3(-0.22, 0.07, -0.58),
+        camOffset: new THREE.Vector3(-0.1, 1.65, 2.05),
+        requiresCut: true,
+        structure: 'Các hạt cầu siêu nhỏ gồm 2 tiểu đơn vị lớn–bé (loại 70S tương tự vi khuẩn, nhỏ hơn ribosome 80S ở tế bào chất) phân bố rải rác trong chất nền Matrix.',
+        func: 'Phối hợp chặt chẽ cùng mtDNA thực hiện dịch mã, tự tổng hợp tại chỗ các chuỗi polypeptide cấu thành phức hệ chuỗi truyền electron và phức hệ ATP Synthase mà không phụ thuộc hoàn toàn vào nhân tế bào.',
+        highlight: 'Ribosome 70S · Tự dịch mã protein nội sinh cho màng trong ti thể'
+      },
+      {
+        id: 'mito-granules',
+        organelle: 'mitochondrion',
+        name: 'Các hạt chất nền (Granules)',
+        en: 'Matrix Granules',
+        localPos: new THREE.Vector3(1.76, 0.08, -0.22),
+        camOffset: new THREE.Vector3(1.85, 1.75, 2.2),
+        requiresCut: true,
+        structure: 'Các hạt cầu đặc có kích thước lớn hơn Ribosome (~30–50 nm), phân bố rải rác trong chất nền Matrix và giàu phức hợp phospholipid–ion khoáng.',
+        func: 'Đóng vai trò kho dự trữ và điều tiết các ion hóa trị hai như Canxi (Ca²⁺) và Magie (Mg²⁺), giúp hoạt hóa các enzyme chu trình Krebs và duy trì cân bằng nội môi Ca²⁺ của tế bào.',
+        highlight: 'Dự trữ ion Ca²⁺ & Mg²⁺ · Điều hòa hoạt tính enzyme hô hấp'
       },
       {
         id: 'mito-atp',
         organelle: 'mitochondrion',
         name: 'Phức hệ ATP Synthase',
         en: 'ATP Synthase Complex',
-        localPos: new THREE.Vector3(0.32, 0.42, -0.82),
-        camOffset: new THREE.Vector3(0.6, 2.1, 2.7),
+        localPos: new THREE.Vector3(0.22, 0.14, -0.96),
+        camOffset: new THREE.Vector3(0.4, 1.85, 2.3),
         requiresCut: true,
-        structure: 'Các hạt hình nấm siêu nhỏ gắn dày đặc trên bề mặt các mào Cristae, vận hành như một động cơ phân tử quay tốc độ cao.',
-        func: 'Tận dụng dòng ion H⁺ đi qua từ khoang gian màng vào chất nền để gắn gốc photphat vào ADP, tạo ra năng lượng ATP cung cấp cho toàn bộ tế bào.',
-        highlight: 'ADP + Pi + Động lực H⁺ → ATP (Đồng tiền năng lượng tế bào)'
+        structure: 'Các cụm hạt hình nấm phát sáng (gồm kênh xuyên màng F₀ và đầu xúc tác F₁ quay như tua-bin phân tử) gắn dày đặc dọc bề mặt màng trong và các mào Cristae.',
+        func: 'Sử dụng động lực từ dòng ion H⁺ chảy xuôi chiều gradient điện hóa từ xoang gian màng/lòng mào quay về chất nền Matrix để gắn gốc photphat vào ADP, tổng hợp hàng loạt phân tử năng lượng ATP.',
+        highlight: 'ADP + Pᵢ + Dòng proton H⁺ → ATP (Đồng tiền năng lượng tế bào)'
       }
     ];
 
@@ -2603,63 +2663,240 @@
       );
       mitochondrionRoot.add(ridgeTube);
 
-      // 3) ATP Synthase mushroom-like particles studded along the Cristae ridges
-      const atpStudGeo = new THREE.SphereGeometry(0.038, 10, 10);
+      // 3) Intermembrane space (Xoang gian màng) subtle glowing fluid ring between outer & inner membranes
+      const imsShape = new THREE.Shape();
+      imsShape.absellipse(0, 0, 2.66, 1.30, 0, Math.PI * 2, false, 0);
+      const imsHole = new THREE.Path();
+      imsHole.absellipse(0, 0, 2.41, 1.15, 0, Math.PI * 2, true, 0);
+      imsShape.holes.push(imsHole);
+      const imsGeo = new THREE.ShapeGeometry(imsShape, 64);
+      imsGeo.rotateX(Math.PI / 2);
+      imsGeo.translate(0, -0.045, 0);
+      applyMitoBendToGeometry(imsGeo);
+      const imsMesh = new THREE.Mesh(
+        imsGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0xff5a2c,
+          transparent: true,
+          opacity: 0.28,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      mitochondrionRoot.add(imsMesh);
+
+      // 4) Cristae junctions (Cổ mào / Điểm nối mào — MICOS collar rings at pinched crista necks)
+      const junctionGeo = new THREE.TorusGeometry(0.115, 0.022, 10, 22);
+      const junctionMat = new THREE.MeshPhysicalMaterial({
+        color: 0xff6fa5,
+        emissive: 0x8f1a48,
+        emissiveIntensity: 0.72,
+        roughness: 0.25,
+        clearcoat: 0.65
+      });
+      const junctionCoords = [
+        [-1.28, 0.055, 0.99],
+        [-0.57, 0.055, 1.07],
+        [0.17, 0.055, 1.08],
+        [0.91, 0.055, 1.01],
+        [-0.73, 0.055, -1.03],
+        [0.79, 0.055, -1.04]
+      ];
+      junctionCoords.forEach(([x, y, z]) => {
+        const collar = new THREE.Mesh(junctionGeo, junctionMat);
+        collar.scale.set(1.25, 0.62, 1.0);
+        const pos = new THREE.Vector3(x, y, z);
+        mitoBend(pos);
+        collar.position.copy(pos);
+        mitochondrionRoot.add(collar);
+      });
+
+      // 5) ATP Synthase mushroom-like F0-F1 complexes studded along the Cristae ridges
+      const atpHeadGeo = new THREE.SphereGeometry(0.036, 10, 10);
+      const atpStalkGeo = new THREE.CylinderGeometry(0.011, 0.014, 0.048, 6);
       mitoAtpSynthaseMat = new THREE.MeshStandardMaterial({
         color: 0xfff08a,
         emissive: 0xffa600,
         emissiveIntensity: 0.85,
         roughness: 0.2
       });
-      const studCount = 58;
-      const atpInst = new THREE.InstancedMesh(atpStudGeo, mitoAtpSynthaseMat, studCount);
+      const atpStalkMat = new THREE.MeshStandardMaterial({
+        color: 0xffc864,
+        emissive: 0x8a4500,
+        roughness: 0.35
+      });
+      const studCount = 62;
+      const atpHeadInst = new THREE.InstancedMesh(atpHeadGeo, mitoAtpSynthaseMat, studCount);
+      const atpStalkInst = new THREE.InstancedMesh(atpStalkGeo, atpStalkMat, studCount);
       const d = new THREE.Object3D();
       for (let i = 0; i < studCount; i++) {
         const idx = Math.floor((i / studCount) * nPts);
         const pt = contourPts[idx];
-        const v = new THREE.Vector3(pt.x, cristaeTopY + 0.065, pt.y);
-        mitoBend(v);
-        d.position.copy(v);
-        d.scale.setScalar(0.85 + (i % 3) * 0.12);
+        const vHead = new THREE.Vector3(pt.x, cristaeTopY + 0.072, pt.y);
+        const vStalk = new THREE.Vector3(pt.x, cristaeTopY + 0.044, pt.y);
+        mitoBend(vHead);
+        mitoBend(vStalk);
+        const sc = 0.86 + (i % 3) * 0.12;
+        d.position.copy(vHead);
+        d.scale.setScalar(sc);
         d.updateMatrix();
-        atpInst.setMatrixAt(i, d.matrix);
+        atpHeadInst.setMatrixAt(i, d.matrix);
+
+        d.position.copy(vStalk);
+        d.scale.setScalar(sc);
+        d.updateMatrix();
+        atpStalkInst.setMatrixAt(i, d.matrix);
       }
-      mitochondrionRoot.add(atpInst);
+      mitochondrionRoot.add(atpStalkInst, atpHeadInst);
 
-      // 4) Circular Mitochondrial DNA (mtDNA) rings & Matrix Ribosomes
-      const mtDnaMat = new THREE.MeshStandardMaterial({
-        color: 0xffe478,
-        emissive: 0xc27800,
-        roughness: 0.25
-      });
+      // 6) Circular Double-Helix Mitochondrial DNA (mtDNA) floating in Matrix
+      function createCircularDoubleHelix(majorR = 0.165, minorR = 0.024, twists = 11) {
+        const group = new THREE.Group();
+        const steps = 110;
+        const strandAPts = [];
+        const strandBPts = [];
+
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * Math.PI * 2;
+          const twist = t * twists;
+          const cosT = Math.cos(t);
+          const sinT = Math.sin(t);
+          const rA = majorR + Math.cos(twist) * minorR;
+          const yA = Math.sin(twist) * minorR;
+          const rB = majorR + Math.cos(twist + Math.PI) * minorR;
+          const yB = Math.sin(twist + Math.PI) * minorR;
+          strandAPts.push(new THREE.Vector3(rA * cosT, yA, rA * sinT));
+          strandBPts.push(new THREE.Vector3(rB * cosT, yB, rB * sinT));
+        }
+
+        const curveA = new THREE.CatmullRomCurve3(strandAPts, true);
+        const curveB = new THREE.CatmullRomCurve3(strandBPts, true);
+
+        const strandAMat = new THREE.MeshStandardMaterial({
+          color: 0x5ef2ff,
+          emissive: 0x168da8,
+          emissiveIntensity: 0.85,
+          roughness: 0.25
+        });
+        const strandBMat = new THREE.MeshStandardMaterial({
+          color: 0xffe478,
+          emissive: 0xb86f00,
+          emissiveIntensity: 0.8,
+          roughness: 0.25
+        });
+
+        group.add(
+          new THREE.Mesh(new THREE.TubeGeometry(curveA, 96, 0.0095, 6, true), strandAMat),
+          new THREE.Mesh(new THREE.TubeGeometry(curveB, 96, 0.0095, 6, true), strandBMat)
+        );
+
+        // Base-pair rungs bridging the two helical strands
+        const rungMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.82 });
+        const rungGeo = new THREE.CylinderGeometry(0.0038, 0.0038, minorR * 1.9, 4);
+        const rungCount = 24;
+        const up = new THREE.Vector3(0, 1, 0);
+        for (let i = 0; i < rungCount; i++) {
+          const u = i / rungCount;
+          const pA = curveA.getPointAt(u);
+          const pB = curveB.getPointAt(u);
+          const rung = new THREE.Mesh(rungGeo, rungMat);
+          rung.position.copy(pA).lerp(pB, 0.5);
+          const dir = new THREE.Vector3().subVectors(pB, pA).normalize();
+          rung.quaternion.setFromUnitVectors(up, dir);
+          group.add(rung);
+        }
+        return group;
+      }
+
       const dnaPositions = [
-        [-1.08, -0.02, -0.45],
-        [1.12, -0.02, 0.48]
+        { pos: [-1.08, 0.055, -0.45], scale: 1.05, tilt: 0.14 },
+        { pos: [1.12, 0.055, 0.48], scale: 0.92, tilt: -0.12 },
+        { pos: [0.42, 0.052, -0.60], scale: 0.86, tilt: 0.1 }
       ];
-      dnaPositions.forEach(([x, y, z]) => {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.017, 10, 28), mtDnaMat);
-        ring.rotation.x = Math.PI / 2;
-        const pos = new THREE.Vector3(x, y, z);
-        mitoBend(pos);
-        ring.position.copy(pos);
-        mitochondrionRoot.add(ring);
+      dnaPositions.forEach(({ pos, scale, tilt }) => {
+        const helix = createCircularDoubleHelix(0.165, 0.024, 11);
+        const v = new THREE.Vector3(pos[0], pos[1], pos[2]);
+        mitoBend(v);
+        helix.position.copy(v);
+        helix.scale.setScalar(scale);
+        helix.rotation.x = tilt;
+        mitochondrionRoot.add(helix);
       });
 
-      // Tiny Matrix ribosomes
-      const mRiboGeo = new THREE.SphereGeometry(0.028, 8, 8);
-      const mRiboMat = new THREE.MeshStandardMaterial({ color: 0xffd29d, emissive: 0x994200 });
-      const mRiboInst = new THREE.InstancedMesh(mRiboGeo, mRiboMat, 28);
-      for (let i = 0; i < 28; i++) {
-        const x = (Math.random() - 0.5) * 3.4;
-        const z = (Math.random() - 0.5) * 1.1;
-        const v = new THREE.Vector3(x, -0.04, z);
-        mitoBend(v);
-        d.position.copy(v);
+      // 7) Mitochondrial Ribosomes (70S) — tiny paired two-subunit granules scattered in Matrix
+      const riboLargeGeo = new THREE.SphereGeometry(0.025, 8, 8);
+      const riboSmallGeo = new THREE.SphereGeometry(0.017, 8, 8);
+      const mRiboMat = new THREE.MeshStandardMaterial({
+        color: 0xe4c4ff,
+        emissive: 0x622ea3,
+        emissiveIntensity: 0.75,
+        roughness: 0.3
+      });
+      const riboCoords = [
+        // Distinct visible cluster near the Ribosome 70S hotspot (-0.22, 0.05, -0.58)
+        [-0.22, 0.048, -0.58], [-0.30, 0.046, -0.52], [-0.14, 0.047, -0.62],
+        [-0.25, 0.045, -0.67], [-0.16, 0.046, -0.50], [-0.35, 0.045, -0.61],
+        // Scattered across all Matrix pockets
+        [-1.95, 0.044, -0.22], [-1.82, 0.045, 0.45], [-1.62, 0.044, -0.42],
+        [-1.46, 0.045, 0.56], [-1.18, 0.044, 0.62], [-0.95, 0.045, -0.74],
+        [-0.86, 0.044, 0.52], [-0.42, 0.044, 0.68], [-0.15, 0.045, 0.58],
+        [0.05, 0.045, -0.68], [0.22, 0.044, 0.52], [0.48, 0.045, 0.62],
+        [0.58, 0.044, -0.35], [0.68, 0.045, 0.46], [0.92, 0.044, -0.62],
+        [1.15, 0.045, -0.48], [1.26, 0.044, 0.22], [1.38, 0.045, -0.56],
+        [1.55, 0.044, 0.44], [1.68, 0.044, 0.14], [1.92, 0.045, 0.26],
+        [2.02, 0.044, -0.18], [-0.02, 0.045, -0.22], [0.35, 0.045, 0.25],
+        [-0.98, 0.045, 0.12], [1.44, 0.045, 0.06]
+      ];
+      const mRiboLargeInst = new THREE.InstancedMesh(riboLargeGeo, mRiboMat, riboCoords.length);
+      const mRiboSmallInst = new THREE.InstancedMesh(riboSmallGeo, mRiboMat, riboCoords.length);
+      riboCoords.forEach(([x, y, z], i) => {
+        const v1 = new THREE.Vector3(x, y, z);
+        const v2 = new THREE.Vector3(x + 0.022, y + 0.012, z + 0.012);
+        mitoBend(v1);
+        mitoBend(v2);
+        d.position.copy(v1);
         d.scale.setScalar(1);
         d.updateMatrix();
-        mRiboInst.setMatrixAt(i, d.matrix);
-      }
-      mitochondrionRoot.add(mRiboInst);
+        mRiboLargeInst.setMatrixAt(i, d.matrix);
+        d.position.copy(v2);
+        d.updateMatrix();
+        mRiboSmallInst.setMatrixAt(i, d.matrix);
+      });
+      mitochondrionRoot.add(mRiboLargeInst, mRiboSmallInst);
+
+      // 8) Matrix Granules (Các hạt chất nền — larger Ca2+/Mg2+ storage spheres)
+      const granuleGeo = new THREE.SphereGeometry(0.072, 16, 14);
+      const granuleMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd0f3ff,
+        emissive: 0x247ca8,
+        emissiveIntensity: 0.72,
+        roughness: 0.16,
+        metalness: 0.1,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.12
+      });
+      const granuleSpecs = [
+        // Featured pair at Granules hotspot (1.76, 0.055, -0.22)
+        { x: 1.76, y: 0.056, z: -0.22, s: 1.12 },
+        { x: 1.92, y: 0.052, z: -0.05, s: 0.88 },
+        // Additional granules distributed in Matrix pockets
+        { x: -1.78, y: 0.054, z: 0.18, s: 1.04 },
+        { x: -1.96, y: 0.050, z: 0.02, s: 0.86 },
+        { x: -0.92, y: 0.052, z: 0.68, s: 0.96 },
+        { x: -0.24, y: 0.052, z: 0.64, s: 0.92 },
+        { x: 0.52, y: 0.052, z: 0.42, s: 1.02 },
+        { x: 1.24, y: 0.052, z: -0.62, s: 0.94 },
+        { x: -1.48, y: 0.052, z: -0.58, s: 0.90 },
+        { x: 0.86, y: 0.052, z: 0.68, s: 0.88 }
+      ];
+      granuleSpecs.forEach((g) => {
+        const sphere = new THREE.Mesh(granuleGeo, granuleMat);
+        const v = new THREE.Vector3(g.x, g.y, g.z);
+        mitoBend(v);
+        sphere.position.copy(v);
+        sphere.scale.setScalar(g.s);
+        mitochondrionRoot.add(sphere);
+      });
     }
 
     buildMitochondrion();
